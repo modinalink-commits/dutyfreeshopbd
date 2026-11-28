@@ -51,7 +51,7 @@ class ChatController extends Controller {
     // Closed chats leave the working lists (All included); they stay in Closed, Complaint, All History and in every search.
     if ($f !== 'resolved' && $f !== 'report' && $f !== 'missed' && !$hist) $q->where('status', '!=', 'resolved');
     if (in_array($r->query('s'), array_keys(self::STATUSES))) $q->where('status', $r->query('s'));
-    if ($s = trim((string)$r->query('q'))) { $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $s).'%'; $q->where(fn($w) => $w->where('name', 'ilike', $like)->orWhere('phone', 'ilike', $like)->orWhere('username', 'ilike', $like)->orWhere('last_message', 'ilike', $like)->orWhereIn('phone', fn($o) => $o->from('orders')->where('invoice', 'ilike', $like)->select('phone')->limit(50))); }
+    if ($s = trim((string)$r->query('q'))) { [$s, $phLike] = self::searchTerms($s); $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $s).'%'; $q->where(fn($w) => $w->where('name', 'ilike', $like)->orWhere('phone', 'ilike', $phLike ?? $like)->orWhere('username', 'ilike', $like)->orWhere('last_message', 'ilike', $like)->orWhereIn('phone', fn($o) => $o->from('orders')->where('invoice', 'ilike', $like)->select('phone')->limit(50))); }
     // Unread first, then waiting for staff, then read/open, then resolved; newest message first inside each group.
     if ($hist) $q->orderByDesc('last_at');
     // Owner 28 Nov 2026: the list is in the order the customers last WROTE (newest first). Reading, status changes and our own or the bot's messages never move a card; a new customer message lifts it.
@@ -174,6 +174,13 @@ class ChatController extends Controller {
     return response()->json(['ok'=>true, 'unread'=>Chat::unreadTotal()]);
   }
 
+  /** Inbox search box: Bengali digits become 0-9, a leading # (invoice) is dropped, and a typed phone number in any common form (+880 1884-808080, 880188..., 1884808080) matches the stored 01XXXXXXXXX. Returns [text, phone-LIKE pattern or null]. */
+  public static function searchTerms(string $s): array {
+    $s = strtr(trim($s), ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']);
+    $s = ltrim($s, '#'); $d = preg_replace('/[\s\-().+]/', '', $s); $ph = null;
+    if (preg_match('/^\d{6,13}$/', $d)) { $n = Chat::phone($d) ?? $d; $ph = '%'.$n.'%'; }
+    return [$s, $ph];
+  }
   public function reply(Request $r, $id) {
     $t = DB::table('chat_threads')->find($id); abort_unless($t, 404);
     // Idempotency: the same client token (double click, retry after a slow response) never sends twice.
