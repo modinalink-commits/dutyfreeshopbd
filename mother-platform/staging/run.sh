@@ -31,7 +31,7 @@ serve() {
 }
 loop() { while true; do [ -f "$RES/report.txt" ] && cat "$RES/report.txt"; sleep 900; done; }
 
-if [ "$(cat $RES/RUN 2>/dev/null)" != "${RUN_ID:-1}" ]; then note "fresh run ${RUN_ID:-1}: clean schema + app dir"; rm -rf "$RES" /srv/app; mkdir -p "$RES"; until PGPASSWORD="$DB_PASSWORD" psql -h db -U mother -d mother -qc "drop schema public cascade; create schema public;" 2>/dev/null; do sleep 2; done; echo "${RUN_ID:-1}" > "$RES/RUN"; fi
+if [ "$(cat $RES/RUN 2>/dev/null)" != "${RUN_ID:-1}" ]; then note "fresh run ${RUN_ID:-1}: clean schema + app dir"; apk add --no-cache postgresql-client >/dev/null 2>&1; rm -rf "$RES" /srv/app; mkdir -p "$RES"; until PGPASSWORD="$DB_PASSWORD" psql -h db -U mother -d mother -qc "drop schema public cascade; create schema public;" 2>/dev/null; do sleep 2; done; echo "${RUN_ID:-1}" > "$RES/RUN"; fi
 if [ -f "$RES/DONE" ]; then note "already built: restart only"; php_conf; serve; loop; fi
 
 note "NEW_REF=$NEW_REF BASE_REF=$BASE_REF"
