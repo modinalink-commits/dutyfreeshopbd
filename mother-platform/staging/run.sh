@@ -75,7 +75,7 @@ COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-
 serve
 # the EXISTING ownership regression suite on CURRENT main code first (baseline: were those failures already there before inbox v3?)
 mkdir -p /srv/tests; wget -q -O /srv/tests/chat_ownership_test.php "$RAW/$BASE_REF/mother-platform/tests/chat_ownership_test.php" || wget -q -O /srv/tests/chat_ownership_test.php "$RAW/$NEW_REF/mother-platform/tests/chat_ownership_test.php"
-TEST_APP=/srv/app APP_ENV=testing php /srv/tests/chat_ownership_test.php > "$RES/ownership_base.out" 2>&1; echo $? > "$RES/ownership_base.rc"
+note "php extensions for the crash test: posix_kill=$(php -r 'echo function_exists("posix_kill")?"yes":"NO";') proc_open=$(php -r 'echo function_exists("proc_open")?"yes":"NO";')"; TEST_APP=/srv/app APP_ENV=testing php /srv/tests/chat_ownership_test.php > "$RES/ownership_base.out" 2>&1; echo $? > "$RES/ownership_base.rc"
 PG -qc "update users set active=true" >/dev/null 2>&1
 note "baseline (current main) ownership suite: $(grep -E 'passed' "$RES/ownership_base.out" | tail -1)"
 
@@ -127,8 +127,9 @@ rm -f /srv/app/storage/logs/laravel.log; serve
   echo "--- BASE MIGRATE (tail)"; tail -12 "$RES/migrate_base.out" | cut -c1-300
   echo "--- MIGRATION"; cat "$RES/migration.out" | cut -c1-300
   echo "--- NEW inbox v3 tests (exit $(cat "$RES/v3.rc"))"; cat "$RES/v3.out"
-  echo "--- EXISTING ownership suite on CURRENT MAIN (baseline, before inbox v3): exit $(cat "$RES/ownership_base.rc")"; grep -E -A6 "^FAIL|passed" "$RES/ownership_base.out" | cut -c1-260
-  echo "--- EXISTING ownership suite on inbox v3 code (exit $(cat "$RES/ownership.rc"))"; grep -E -A6 "^FAIL|passed" "$RES/ownership.out" | cut -c1-260; grep -c PASS "$RES/ownership.out" | sed 's/^/PASS lines: /'
+  echo "--- crash-test prerequisites: $(grep -h "php extensions" /dev/null; php -r 'echo "posix_kill=".(function_exists("posix_kill")?"yes":"NO")," pcntl=".(function_exists("pcntl_fork")?"yes":"NO");')"
+  echo "--- EXISTING ownership suite on CURRENT MAIN (baseline, before inbox v3): exit $(cat "$RES/ownership_base.rc")"; grep -E "FAIL|passed" "$RES/ownership_base.out" | cut -c1-260
+  echo "--- EXISTING ownership suite on inbox v3 code (exit $(cat "$RES/ownership.rc"))"; grep -E "FAIL|passed" "$RES/ownership.out" | cut -c1-260; grep -c PASS "$RES/ownership.out" | sed 's/^/PASS lines: /'
   echo "--- EXPLAIN (exit $(cat "$RES/explain.rc"))"; cat "$RES/explain.out"
   echo "=========== END REPORT ==========="
 } > "$RES/report.txt"
