@@ -166,7 +166,7 @@ ok($jobs === 0, 'no queued job and no failed job exists (nothing to retry)');
 
 // =====================================================================================================
 echo "\n3. Queue / broadcast / transaction behaviour (after-commit rule)\n";
-$bc = 0; Event::listen('*', function ($name, $payload) use (&$bc) { foreach ($payload as $p) if (is_object($p) && $p instanceof \Illuminate\Contracts\Broadcasting\ShouldBroadcast) $bc++; });
+$bc = 0; $bcn = []; Event::listen('*', function ($name, $payload) use (&$bc) { foreach ($payload as $p) if (is_object($p) && $p instanceof \Illuminate\Contracts\Broadcasting\ShouldBroadcast) { $bc++; $bcn[] = get_class($p); } });
 Queue::fake();
 $t = thread(); $u = \App\Models\User::find($A); Auth::setUser($u);
 $ctl = app(\App\Http\Controllers\ChatController::class);
@@ -176,13 +176,13 @@ $ctl->claim($rq('/admin/chat/thread/'.$t->id.'/claim', []), $t->id); $ctl->note(
 $ctl->reply($rq('/admin/chat/thread/'.$t->id.'/reply', ['body'=>'Hello', 'client_token'=>'q1']), $t->id);
 $ctl->followUp($rq('/admin/chat/thread/'.$t->id.'/follow-up', ['minutes'=>30, 'note'=>'x']), $t->id);
 ChatOwner::tick(); AiNudge::tick(); Chat::ingest('facebook', $t->external_id, 'Customer', 'ধন্যবাদ', null, 'mid.'.bin2hex(random_bytes(5)), ['page_ref'=>'P1']);
-try { Queue::assertNothingPushed(); $qOk = true; } catch (\Throwable $e) { $qOk = false; }
-ok($qOk && $bc === 0, 'claim, note, reply, follow-up, worker tick, AI follow-up and a new customer message: 0 jobs pushed, 0 broadcast events');
+try { Queue::assertNothingPushed(); $qOk = true; } catch (\Throwable $e) { $qOk = false; } $pushed = implode(',', array_keys((array)Queue::pushedJobs()));
+ok($qOk && $bc === 0, 'claim, note, reply, follow-up, worker tick, AI follow-up and a new customer message: 0 jobs pushed, 0 broadcast events'.($qOk && $bc === 0 ? '' : ' [pushed: '.$pushed.' | broadcasts: '.implode(',', $bcn).']'));
 ok($txn === [0], 'the send guard runs outside any database transaction (transaction level '.implode(',', $txn).')');
 $cfg = config('queue.default'); $ac = config('queue.connections.'.$cfg.'.after_commit');
 $files = array_merge(glob($APP.'/app/Support/Chat*.php'), glob($APP.'/app/Support/Ai*.php'), [$APP.'/app/Http/Controllers/ChatController.php']); $hits = 0;
-foreach ($files as $f) $hits += preg_match_all('/ShouldQueue|ShouldBroadcast|::dispatch\(|dispatch\(|DB::transaction|beginTransaction|afterCommit/', (string)file_get_contents($f));
-ok($hits === 0, 'chat code contains no queued job, broadcast event, DB::transaction or afterCommit call ('.count($files).' files scanned; queue driver "'.$cfg.'", after_commit='.var_export($ac, true).'): the after-commit rule has nothing to hold back; the screen polls');
+$hl = []; foreach ($files as $f) { $n = preg_match_all('/ShouldQueue|ShouldBroadcast|::dispatch\(|dispatch\(|DB::transaction|beginTransaction|afterCommit/', (string)file_get_contents($f), $mm); $hits += $n; if ($n) $hl[] = basename($f).':'.implode('|', array_unique($mm[0])).' x'.$n; }
+ok($hits === 0, 'chat code contains no queued job, broadcast event, DB::transaction or afterCommit call ('.count($files).' files scanned; queue driver "'.$cfg.'", after_commit='.var_export($ac, true).'): the after-commit rule has nothing to hold back; the screen polls'.($hits === 0 ? '' : ' [found: '.implode('; ', $hl).']'));
 
 // =====================================================================================================
 echo "\n4. 20-minute idle flag (exactly once, chat stays with its owner, listed under Overdue)\n";
