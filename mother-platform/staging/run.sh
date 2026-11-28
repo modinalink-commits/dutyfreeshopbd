@@ -65,7 +65,10 @@ until php -r 'new PDO("pgsql:host=db;dbname=mother","mother",getenv("DB_PASSWORD
 note "4/9 BASE = current main code ($(echo "$BASE_REF" | cut -c1-8)): install, migrate"
 overlay "$BASE_REF" || { note "FATAL overlay base"; sleep 100000; }
 rm -f database/migrations/0001_01_01_000000_create_users_table.php.bak
-php artisan migrate --force > "$RES/migrate_base.out" 2>&1; echo "base migrate exit=$? migrations=$(PG -Atc 'select count(*) from migrations')"
+# main has an ordering quirk on an EMPTY database (2026_11_02_000003 reads orders.legacy_order_id, added later by _000016; live DB already has it): add that one column in staging, then continue
+php artisan migrate --force > "$RES/migrate_base.out" 2>&1; RC=$?
+if [ $RC -ne 0 ] && grep -q 'legacy_order_id' "$RES/migrate_base.out"; then note "base migrate hit the known fresh-DB ordering quirk (orders.legacy_order_id): adding the column in STAGING only and retrying"; PG -qc 'alter table orders add column if not exists legacy_order_id bigint null' ; php artisan migrate --force >> "$RES/migrate_base.out" 2>&1; RC=$?; fi
+echo "base migrate exit=$RC migrations=$(PG -Atc 'select count(*) from migrations')"
 tail -25 "$RES/migrate_base.out" | cut -c1-300
 php artisan mother:install >/dev/null 2>&1 || note "(mother:install reported a problem)"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q 2>&1 | tail -2
