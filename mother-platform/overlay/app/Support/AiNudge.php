@@ -56,10 +56,11 @@ class AiNudge {
     if (preg_match('/(ধন্যবাদ|thank)[^?？]*$/iu', mb_substr($body, -60)) && !str_contains($body, '?')) { /* a closing line: still ask, but only once and short */ }
     // last look just before sending: the customer may have written (or a person / hand-off may have started) while this run was working
     $fresh = DB::table('chat_threads')->find($t->id); $lastNow = DB::table('chat_messages')->where('thread_id', $t->id)->orderByDesc('id')->first(['id', 'dir', 'body', 'transcript']);
-    if (!$fresh || !$lastNow || (int)$lastNow->id !== (int)$last->id || $fresh->status === 'resolved' || !empty($fresh->needs_human) || !empty($fresh->handoff_at) || !empty($fresh->awaiting_reply) || $fresh->assigned_to !== null || AiChat::paused($fresh)) return;
+    if (!$fresh || !$lastNow || (int)$lastNow->id !== (int)$last->id || $fresh->status === 'resolved' || !empty($fresh->needs_human) || !empty($fresh->handoff_at) || !empty($fresh->awaiting_reply) || $fresh->assigned_to !== null || AiChat::paused($fresh)) { Chat::fuLog((int)$t->id, 'cancelled', null, 'Not sent: the customer wrote, or a person/hand-off took the chat'); return; }
     $set = self::TEXT[self::style($q, (string)($t->ai_lang ?? ''))]; $txt = $set[$last->id % count($set)];
     $sent = true; $err = null;
     if ($t->channel !== 'web') [$sent, $err] = Chat::deliver($t, $txt);
+    Chat::fuLog((int)$t->id, $sent ? 'sent' : 'failed', null, $sent ? 'AI follow-up question sent' : ('Send failed: '.mb_substr((string)$err, 0, 120)));
     DB::table('chat_messages')->insert(['thread_id'=>$t->id, 'dir'=>'out', 'kind'=>'text', 'body'=>$txt, 'user_name'=>'Claude AI', 'is_ai'=>true, 'status'=>$sent ? 'sent' : 'failed', 'error'=>$err, 'created_at'=>now(), 'updated_at'=>now()]);
     if ($sent) DB::table('chat_threads')->where('id', $t->id)->update(['last_message'=>$txt, 'last_dir'=>'out', 'last_at'=>now(), 'updated_at'=>now()]);
     // the nudge itself must never be nudged again

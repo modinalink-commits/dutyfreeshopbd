@@ -12,6 +12,20 @@ class ChatController extends Controller {
   // ---------------- admin: inbox ----------------
   public function inbox() { return view('chat_inbox', ['statuses'=>self::STATUSES]); }
 
+  /** "Our Action Pending": the customer is waiting and the next move is a person's (hand-off, needs a person, held by someone, or a request only a person can handle). */
+  public static function ourScope($q) {
+    return $q->where('status', '!=', 'resolved')->where('awaiting_reply', true)->where(function ($w) {
+      $w->where('needs_human', true)->orWhereNotNull('handoff_at')->orWhereNotNull('assigned_to')->orWhereIn('intent', ['complaint', 'refund', 'cancel', 'change_order', 'human_request', 'payment']);
+    });
+  }
+  /** "Overdue": a customer has waited past the red SLA limit, or a promised follow-up time has passed. */
+  public static function overdueScope($q) {
+    $red = 15; try { $red = max(2, (int)(\App\Support\Sms::secret('sla_red_min') ?: 15)); } catch (\Throwable $e) {}
+    return $q->where('status', '!=', 'resolved')->where(function ($w) use ($red) {
+      $w->where(fn($x) => $x->where('awaiting_reply', true)->whereRaw("coalesce(awaiting_since, last_customer_message_at) <= ?", [now()->subMinutes($red)]))
+        ->orWhere(fn($x) => $x->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now()));
+    });
+  }
   public function threads(Request $r) {
     \App\Support\OpcacheGuard::tick();
     $q = DB::table('chat_threads');
@@ -27,6 +41,10 @@ class ChatController extends Controller {
     elseif ($f === 'human') Chat::humanScope($q);
     elseif ($f === 'followup') { if (Chat::fuReady()) $q->whereNotNull('follow_up_at'); else $q->whereRaw('1 = 0'); }
     elseif ($f === 'aih') self::aiScope($q);
+    elseif ($f === 'waitcust') $q->where('status', 'waiting')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false)); // we answered; the next move is the customer's
+    elseif ($f === 'ourpending') self::ourScope($q); // the next move is ours: a person must answer
+    elseif ($f === 'overdue') self::overdueScope($q);
+    elseif ($f === 'reopened') { if (Chat::v3Ready()) $q->whereNotNull('reopened_at'); else $q->whereRaw('1 = 0'); }
     elseif ($f === 'missed') { $mk = array_keys(\App\Support\WaCalls::missedByPhone()); if ($mk) $q->where(fn($w) => $w->whereIn(DB::raw("right(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), 10)"), $mk)->orWhere(fn($x) => $x->where('channel', 'whatsapp')->whereIn(DB::raw("right(regexp_replace(coalesce(external_id, ''), '[^0-9]', '', 'g'), 10)"), $mk))); else $q->whereRaw('1 = 0'); } // missed WhatsApp calls nobody has handled yet
     elseif ($f === 'resolved') $q->where('status', 'resolved');
     elseif ($f === 'report') $q->whereNotNull('reported_at')->whereNull('report_solved_at'); // open complaints only: a solved one leaves the box (it keeps its Complaint Solved tag in All History and in search)
@@ -36,7 +54,11 @@ class ChatController extends Controller {
     if ($s = trim((string)$r->query('q'))) { $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $s).'%'; $q->where(fn($w) => $w->where('name', 'ilike', $like)->orWhere('phone', 'ilike', $like)->orWhere('username', 'ilike', $like)->orWhere('last_message', 'ilike', $like)->orWhereIn('phone', fn($o) => $o->from('orders')->where('invoice', 'ilike', $like)->select('phone')->limit(50))); }
     // Unread first, then waiting for staff, then read/open, then resolved; newest message first inside each group.
     if ($hist) $q->orderByDesc('last_at');
-    $rows = $q->orderByRaw("case when status <> 'resolved' and awaiting_reply then 1 when status <> 'resolved' and (status = 'waiting' or coalesce(needs_human, false)) then 2 when status <> 'resolved' then 3 else 4 end")->orderByRaw("case when status <> 'resolved' and awaiting_reply then coalesce(" . (\App\Support\ChatOwner::ready() ? 'awaiting_since, ' : '') . "last_customer_message_at, last_at) end asc nulls last")->orderByDesc('last_at')->limit(120)->get();
+    // Owner 28 Nov 2026: the list is in the order the customers last WROTE (newest first). Reading, status changes and our own or the bot's messages never move a card; a new customer message lifts it.
+    // The one exception is the "Late replies" list: it is the SLA list, longest waiting first.
+    $lcm = "coalesce(last_customer_message_at, last_at)"; $slaFirst = $f === 'late' || $f === 'overdue';
+    $rows = $q->orderByRaw("case when status <> 'resolved' and awaiting_reply then 1 when status <> 'resolved' and (status = 'waiting' or coalesce(needs_human, false)) then 2 when status <> 'resolved' then 3 else 4 end")
+      ->orderByRaw($slaFirst ? "case when status <> 'resolved' and awaiting_reply then coalesce(" . (\App\Support\ChatOwner::ready() ? 'awaiting_since, ' : '') . "last_customer_message_at, last_at) end asc nulls last" : "$lcm desc")->orderByDesc('id')->limit(120)->get();
     $orq = 0; try { $orq = (int)DB::table('chat_order_requests')->where('status', 'review')->count(); } catch (\Throwable $e) {}
     $hum = 0; try { $hum = (int)Chat::humanScope(DB::table('chat_threads'))->count(); } catch (\Throwable $e) {}
     $rep = 0; try { $rep = (int)DB::table('chat_threads')->whereNotNull('reported_at')->whereNull('report_solved_at')->count(); } catch (\Throwable $e) {}
@@ -44,8 +66,8 @@ class ChatController extends Controller {
     $cards = Chat::cards($rows); $pp = [];
     try { $ids = $rows->pluck('id')->all(); if ($ids) $pp = array_flip(Chat::humanScope(DB::table('chat_threads')->whereIn('id', $ids))->pluck('id')->all()); } catch (\Throwable $e) {}
     foreach ($cards as &$c) $c['person'] = isset($pp[$c['id']]); unset($c);
-    // Order by the latest real message or call time (a refresh never moves a card). Waiting chats keep their oldest-waiting-first order.
-    foreach ($cards as $i => &$c) { $b = $c['status'] === 'resolved' ? 4 : (!empty($c['awaiting']) ? 1 : (($c['status'] === 'waiting' || !empty($c['needs_human'])) ? 2 : 3)); $ac = max((int)strtotime((string)($c['last_at'] ?? '')), (int)strtotime((string)($c['last_call']['at'] ?? ''))); $c['_k'] = [$b, $b === 1 ? $i : -$ac, $i]; } unset($c);
+    // Same rule in the final order: customer-message time (or a missed/answered call time) decides, never the bot's or staff's own messages. Late replies keep longest-waiting-first.
+    foreach ($cards as $i => &$c) { $b = $c['status'] === 'resolved' ? 4 : (!empty($c['awaiting']) ? 1 : (($c['status'] === 'waiting' || !empty($c['needs_human'])) ? 2 : 3)); $ac = max((int)strtotime((string)($c['lcm'] ?? $c['last_at'] ?? '')), (int)strtotime((string)($c['last_call']['at'] ?? ''))); $c['_k'] = [$b, ($slaFirst && $b === 1) ? $i : -$ac, $i]; } unset($c);
     usort($cards, fn($x, $y) => $x['_k'] <=> $y['_k']); foreach ($cards as &$c) unset($c['_k']); unset($c);
     $unread = Chat::unreadTotal();
     // today's service numbers (Dhaka day), cached for a minute
@@ -64,7 +86,9 @@ class ChatController extends Controller {
     $fu = 0; $fuDue = 0; $aiNow = 0;
     try { if (Chat::fuReady()) { $fu = (int)DB::table('chat_threads')->whereNotNull('follow_up_at')->where('status', '!=', 'resolved')->count(); $fuDue = (int)DB::table('chat_threads')->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now())->where('status', '!=', 'resolved')->count(); } } catch (\Throwable $e) {}
     try { $aiNow = (int)self::aiScope(DB::table('chat_threads'))->count(); } catch (\Throwable $e) {}
-    return response()->json(['missed_calls'=>count(\App\Support\WaCalls::missedByPhone()), 'follow'=>$fu, 'follow_due'=>$fuDue, 'ai_now'=>$aiNow, 'mine'=>$mine, 'queue'=>$queue, 'me_id'=>(int)auth()->id(), 'threads'=>$cards, 'unread'=>$unread, 'order_requests'=>$orq, 'human'=>$hum, 'reports'=>$rep, 'ai_handled'=>max(0, $unread - $hum), 'svc'=>$svc, 'share'=>$share]);
+    $wc = 0; $op = 0; $od = 0; $ro = 0;
+    try { $wc = (int)DB::table('chat_threads')->where('status', 'waiting')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->count(); $op = (int)self::ourScope(DB::table('chat_threads'))->count(); $od = (int)self::overdueScope(DB::table('chat_threads'))->count(); if (Chat::v3Ready()) $ro = (int)DB::table('chat_threads')->whereNotNull('reopened_at')->where('status', '!=', 'resolved')->count(); } catch (\Throwable $e) {}
+    return response()->json(['missed_calls'=>count(\App\Support\WaCalls::missedByPhone()), 'follow'=>$fu, 'follow_due'=>$fuDue, 'wait_cust'=>$wc, 'our_pending'=>$op, 'overdue'=>$od, 'reopened'=>$ro, 'ai_now'=>$aiNow, 'mine'=>$mine, 'queue'=>$queue, 'me_id'=>(int)auth()->id(), 'threads'=>$cards, 'unread'=>$unread, 'order_requests'=>$orq, 'human'=>$hum, 'reports'=>$rep, 'ai_handled'=>max(0, $unread - $hum), 'svc'=>$svc, 'share'=>$share]);
   }
 
   /** Light poll used on every admin page: unread total plus threads with new incoming messages since the last id. */
@@ -203,6 +227,7 @@ class ChatController extends Controller {
     // A failed send leaves the conversation waiting for a reply; only an accepted message answers the customer.
     $upd = ($own ? [] : ['assigned_to'=>$t->assigned_to ?: auth()->id()]) + ['ai_paused'=>true, 'updated_at'=>now()];
     if ($ok) \Illuminate\Support\Facades\Cache::forget('chat.typing.'.$t->id);
+    if ($ok) Chat::fuEnd($t, 'Staff reply sent', 'ended', auth()->user());
     if ($ok) $upd += ['last_message'=>mb_substr($body !== '' ? $body : '[attachment]', 0, 300), 'last_dir'=>'out', 'last_at'=>now(), 'status'=>in_array($t->status, ['new', 'open']) ? 'waiting' : $t->status] + Chat::fuClear();
     DB::table('chat_threads')->where('id', $id)->update($upd);
     if ($ok) { Chat::replied((int)$id, $t0); \App\Support\AiMemory::onStaff($t, $body, auth()->user()->name); }
@@ -302,9 +327,17 @@ class ChatController extends Controller {
       if ((int)$t->assigned_to !== (int)$me->id) return response()->json(['ok'=>false, 'blocked'=>true, 'error'=>\App\Support\ChatOwner::heldMsg((int)$t->assigned_to)], 409);
     }
     $at = $min > 0 ? now()->addMinutes($min) : null; $note = trim((string)($d['note'] ?? ''));
+    if ($min > 0) Chat::fuLog((int)$id, 'set', $at, 'Set by '.($me->name ?? 'staff'), $note !== '' ? $note : null, $me); else Chat::fuEnd($t, 'Removed by '.($me->name ?? 'staff'), 'cancelled', $me);
     DB::table('chat_threads')->where('id', $id)->update($min > 0 ? ['follow_up_at'=>$at, 'follow_up_note'=>$note !== '' ? $note : null, 'follow_up_by'=>$me->id, 'follow_up_set_at'=>now(), 'updated_at'=>now()] : Chat::fuClear() + ['updated_at'=>now()]);
     try { DB::table('audit_logs')->insert(['user_id'=>$me->id, 'user_name'=>$me->name ?? '', 'action'=>$min > 0 ? 'chat.follow_up' : 'chat.follow_up_clear', 'subject'=>'Conversation #'.(int)$id.($min > 0 ? ' follow-up at '.$at->timezone('Asia/Dhaka')->format('d M H:i').($note !== '' ? ' — '.$note : '') : ' follow-up removed'), 'ip'=>$r->ip(), 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
     return response()->json(['ok'=>true, 'follow_at'=>$at ? $at->toIso8601String() : null, 'follow_note'=>$min > 0 && $note !== '' ? $note : null]);
+  }
+  /** Follow-up history of one conversation (latest first): planned time, what happened, and why it was cancelled or failed. */
+  public function followHistory($id) {
+    abort_unless(DB::table('chat_threads')->where('id', $id)->exists(), 404);
+    if (!Chat::v3Ready()) return response()->json(['ok'=>true, 'events'=>[]]);
+    $rows = DB::table('chat_follow_events')->where('thread_id', $id)->orderByDesc('id')->limit(40)->get();
+    return response()->json(['ok'=>true, 'events'=>$rows->map(fn($e) => ['event'=>$e->event, 'due'=>$e->due_at ? \Carbon\Carbon::parse($e->due_at)->toIso8601String() : null, 'reason'=>$e->reason, 'note'=>$e->note, 'by'=>$e->user_name, 'at'=>\Carbon\Carbon::parse($e->created_at)->toIso8601String()])->all()]);
   }
   public function status(Request $r, $id) {
     $d = $r->validate(['status'=>'required|in:new,open,waiting,resolved', 'reason'=>'nullable|string|max:300']);
@@ -320,7 +353,8 @@ class ChatController extends Controller {
       if (in_array((string)($t->intent ?? ''), ['complaint', 'refund'], true) && (!empty($t->awaiting_reply) || !empty($t->needs_human))) $why[] = 'the customer has an unanswered '.$t->intent.' request';
       if (!empty($t->reported_at) && empty($t->report_solved_at)) $why[] = 'the customer\'s complaint is still open';
       if ($why && $reason === '') return response()->json(['ok'=>false, 'need_reason'=>true, 'why'=>implode('; ', $why)]);
-      $upd += ['unread'=>0, 'awaiting_reply'=>false, 'needs_human'=>false, 'handoff_at'=>null, 'handoff_reason'=>null, 'ai_paused'=>false] + Chat::fuClear();
+      Chat::fuEnd($t, 'Conversation closed', 'ended', auth()->user());
+      $upd += ['unread'=>0, 'awaiting_reply'=>false, 'needs_human'=>false, 'handoff_at'=>null, 'handoff_reason'=>null, 'ai_paused'=>false] + Chat::fuClear() + (Chat::v3Ready() ? ['reopened_at'=>null] : []);
     }
     DB::table('chat_threads')->where('id', $id)->update($upd);
     if ($d['status'] === 'resolved') \App\Support\ChatOwner::system((int)$id, null, 'release', 'Closed by '.(auth()->user()->name ?? 'staff').'.'); // a closed conversation has no owner; if the customer writes again it is allocated afresh

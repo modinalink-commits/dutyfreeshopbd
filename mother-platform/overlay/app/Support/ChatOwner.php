@@ -113,12 +113,13 @@ class ChatOwner {
     $tid = (int)$t->id; $type = (string)($who['type'] ?? 'system'); $tok = bin2hex(random_bytes(10));
     for ($i = 0; $i < 60; $i++) {
       $q = self::free(DB::table('chat_threads')->where('id', $tid));
-      if ($type === 'human') $q->where('assigned_to', (int)($who['id'] ?? 0)); elseif ($type === 'ai') $q->whereNull('assigned_to');
+      if ($type === 'human') $q->where('assigned_to', (int)($who['id'] ?? 0));
+      elseif ($type === 'ai') { $q->whereNull('assigned_to'); if (empty(self::$handoffRun[$tid])) $q->where(fn($w) => $w->whereNull('needs_human')->orWhere('needs_human', false))->whereNull('handoff_at'); } // the AI never sends into the people queue (its own hand-off closing line is the one exception)
       if ($q->update(['send_lock_until'=>now()->addSeconds(self::LEASE), 'send_lock_tok'=>$tok])) {
         try { return $fn(); }
         finally { try { DB::table('chat_threads')->where('id', $tid)->where('send_lock_tok', $tok)->update(['send_lock_until'=>null, 'send_lock_tok'=>null]); } catch (\Throwable $e) {} }
       }
-      $cur = DB::table('chat_threads')->where('id', $tid)->first(['assigned_to']);
+      $cur = DB::table('chat_threads')->where('id', $tid)->first(['assigned_to', 'needs_human', 'handoff_at']);
       if (!$cur) return [false, 'Conversation not found.'];
       $own = $cur->assigned_to === null ? null : (int)$cur->assigned_to;
       if ($type === 'human' && $own !== (int)($who['id'] ?? 0)) {
@@ -127,6 +128,7 @@ class ChatOwner {
         return [false, $own ? self::heldMsg($own) : 'This conversation is no longer yours. The reply was not sent.'];
       }
       if ($type === 'ai' && $own !== null) { self::$refused = true; return [false, 'Not sent: '.self::name($own).' is handling this conversation.']; }
+      if ($type === 'ai' && empty(self::$handoffRun[$tid]) && (!empty($cur->needs_human) || !empty($cur->handoff_at))) { self::$refused = true; return [false, 'Not sent: this conversation is waiting for a person.']; }
       usleep(250000); // allowed, but another message is on its way: wait for it
     }
     self::$refused = true;

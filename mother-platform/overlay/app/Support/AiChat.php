@@ -27,7 +27,10 @@ class AiChat {
   public static function chanOn(): bool { return self::on() && Sms::secret('ai_chat_chan') !== '0'; }
   /** Is the AI held back in this conversation? A staff reply or a hand-over pauses it; a staff reply only holds it for 30 minutes, while a hand-over (needs_human) or the manual OFF switch hold it until staff turn it on. */
   public static function paused($t): bool {
-    if (!$t || !$t->ai_paused) return false;
+    if (!$t) return false;
+    // Owner 28 Nov 2026: from the moment a conversation is in the people queue (hand-off, needs a person, held by a person) the AI answers nothing in it.
+    try { if (Chat::inHumanQueue($t)) return true; } catch (\Throwable $e) {}
+    if (!$t->ai_paused) return false;
     if (!empty($t->needs_human) || Cache::has('ai.manual_off.'.$t->id)) return true;
     $last = DB::table('chat_messages')->where('thread_id', $t->id)->where('dir', 'out')->where(fn($q) => $q->whereNull('is_ai')->orWhere('is_ai', false))->max('created_at');
     return $last && \Illuminate\Support\Carbon::parse($last)->gt(now()->subMinutes(30));

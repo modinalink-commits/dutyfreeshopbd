@@ -76,10 +76,11 @@ class Chat {
       'attachment_type'=>$att ? ($meta['att_type'] ?? 'image') : null, 'ext_id'=>$mid, 'created_at'=>now(), 'updated_at'=>now()]);
     if ($mid && !$ins) return null;
     $st = $t->status === 'resolved' ? 'new' : ($t->status === 'waiting' ? 'open' : $t->status);
+    self::fuEnd($t, 'Customer wrote again', 'cancelled');
     // Every new customer message puts the conversation back into "waiting for a reply".
     $prev = $body !== '' ? $body : ($att ? (($meta['att_type'] ?? 'image') === 'audio' ? '🎤 Voice message' : '[attachment]') : '');
     DB::table('chat_threads')->where('id', $t->id)->update(['unread'=>DB::raw('unread + 1'), 'awaiting_reply'=>true, 'last_customer_message_at'=>now(), 'last_message'=>mb_substr($prev, 0, 300),
-      'last_dir'=>'in', 'last_at'=>now(), 'status'=>$st, 'updated_at'=>now()] + self::fuClear() // the customer came back: the follow-up is over, the normal Awaiting rule takes it from here
+      'last_dir'=>'in', 'last_at'=>now(), 'status'=>$st, 'updated_at'=>now()] + (self::v3Ready() && $t->status === 'resolved' ? ['reopened_at'=>now()] : []) + self::fuClear() // the customer came back: the follow-up is over, the normal Awaiting rule takes it from here
       + (ChatOwner::ready() ? ['awaiting_since'=>!empty($t->awaiting_reply) && !empty($t->awaiting_since) ? $t->awaiting_since : now()] : []));
     self::reportCheck((int)$t->id, (string)$body);
     $fresh = DB::table('chat_threads')->find($t->id);
@@ -918,6 +919,23 @@ class Chat {
 
   /** Card data for lists and popups: customer category, order count and risk. */
   /** Follow-up columns exist (migration 2026_11_27_090000). Checked once per request; before the migration every follow-up feature stays off. */
+  /** Inbox v3 columns/table are present (a long-running worker notices a fresh migration within a minute). */
+  public static function v3Ready(): bool { static $r = false, $at = 0; if (!$r && time() - $at >= 60) { $at = time(); try { $r = \Illuminate\Support\Facades\Schema::hasTable('chat_follow_events') && \Illuminate\Support\Facades\Schema::hasColumn('chat_threads', 'reopened_at'); } catch (\Throwable $e) { $r = false; } } return $r; }
+  /** One line in the follow-up history of a conversation (set / sent / failed / ended / cancelled, with the reason). Never throws. */
+  public static function fuLog(int $tid, string $event, $due = null, ?string $reason = null, ?string $note = null, $user = null): void {
+    if (!self::v3Ready()) return;
+    try { DB::table('chat_follow_events')->insert(['thread_id'=>$tid, 'event'=>$event, 'due_at'=>$due, 'reason'=>$reason !== null ? mb_substr($reason, 0, 200) : null, 'note'=>$note !== null ? mb_substr($note, 0, 300) : null, 'user_id'=>$user->id ?? null, 'user_name'=>$user->name ?? null, 'created_at'=>now()]); } catch (\Throwable $e) { report($e); }
+  }
+  /** A follow-up that is still open ends for a reason: write it to the history. Call before the update that clears it. */
+  public static function fuEnd(object $t, string $reason, string $event = 'ended', $user = null): void {
+    if (!empty($t->follow_up_at) && self::fuReady()) self::fuLog((int)$t->id, $event, $t->follow_up_at, $reason, $t->follow_up_note ?? null, $user);
+  }
+  /** The conversation is waiting in the people queue: a person must answer (hand-off, needs a person, a person holds it, or the customer's request is one only a person can handle). The AI and automatic messages stay out of it. */
+  public static function inHumanQueue(?object $t): bool {
+    if (!$t || ($t->status ?? '') === 'resolved') return false;
+    if (!empty($t->needs_human) || !empty($t->handoff_at) || ($t->assigned_to ?? null) !== null) return true;
+    return !empty($t->awaiting_reply) && in_array((string)($t->intent ?? ''), ['complaint', 'refund', 'cancel', 'change_order', 'human_request', 'payment'], true);
+  }
   public static function fuReady(): bool { static $r = false, $at = 0; if (!$r && time() - $at >= 60) { $at = time(); try { $r = \Illuminate\Support\Facades\Schema::hasColumn('chat_threads', 'follow_up_at'); } catch (\Throwable $e) { $r = false; } } return $r; } // a long-running worker started before the migration notices the new columns within a minute
   /** Columns that end a follow-up, for a conversation update (a new customer message, a sent staff reply, Close chat). Empty before the migration. */
   public static function fuClear(): array { return self::fuReady() ? ['follow_up_at'=>null, 'follow_up_note'=>null, 'follow_up_by'=>null, 'follow_up_set_at'=>null] : []; }
@@ -987,7 +1005,7 @@ class Chat {
         'cat'=>$n > 0 && $i ? $i['cat'] : 'New', 'orders'=>$n, 'risk'=>$n > 0 && $i ? $i['risk'] : 'Low',
         'intent'=>$t->intent ?? null, 'mood'=>$t->mood ?? null, 'priority'=>$t->priority ?? 'normal', 'needs_human'=>(bool)($t->needs_human ?? false), 'reported'=>!empty($t->reported_at) && empty($t->report_solved_at), 'report_solved'=>!empty($t->reported_at) && !empty($t->report_solved_at), 'report_solved_by'=>$t->report_solved_by ?? null, 'report_reason'=>$t->report_reason ?? null,
         'waiting_since'=>isset($ws[$t->id]) ? \Carbon\Carbon::parse($ws[$t->id])->toIso8601String() : null, 'sla_w'=>$slaW, 'sla_r'=>$slaR, 'handoff_at'=>!empty($t->handoff_at) ? \Carbon\Carbon::parse($t->handoff_at)->toIso8601String() : null, 'handoff_reason'=>$t->handoff_reason ?? null, 'ai_summary'=>$t->ai_summary ?? null,
-        'follow_at'=>!empty($t->follow_up_at) && $t->status !== 'resolved' ? \Carbon\Carbon::parse($t->follow_up_at)->toIso8601String() : null, 'last_call'=>$lc, 'missed_call'=>$mc ? (int)$mc['n'] : 0, 'missed_call_id'=>$mc ? (int)$mc['id'] : null, 'missed_call_at'=>$mc ? $mc['at'] : null, 'follow_note'=>$t->follow_up_note ?? null, 'follow_due'=>!empty($t->follow_up_at) && $t->status !== 'resolved' && \Carbon\Carbon::parse($t->follow_up_at)->lte(now())];
+        'follow_at'=>!empty($t->follow_up_at) && $t->status !== 'resolved' ? \Carbon\Carbon::parse($t->follow_up_at)->toIso8601String() : null, 'last_call'=>$lc, 'missed_call'=>$mc ? (int)$mc['n'] : 0, 'missed_call_id'=>$mc ? (int)$mc['id'] : null, 'missed_call_at'=>$mc ? $mc['at'] : null, 'lcm'=>!empty($t->last_customer_message_at) ? \Carbon\Carbon::parse($t->last_customer_message_at)->toIso8601String() : null, 'reopened'=>!empty($t->reopened_at) && $t->status !== 'resolved', 'queue'=>self::inHumanQueue($t), 'follow_note'=>$t->follow_up_note ?? null, 'follow_due'=>!empty($t->follow_up_at) && $t->status !== 'resolved' && \Carbon\Carbon::parse($t->follow_up_at)->lte(now())];
     })->all();
   }
   /** Number of customers currently waiting for a staff reply (not a message count, and never reduced by opening a chat). */
