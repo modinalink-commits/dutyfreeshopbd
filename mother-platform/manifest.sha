@@ -2016,4 +2016,4 @@ d24c1ecdc753a9596b69415ea51dfabf60976919 resources/channels/duty-free-dubai/view
 f876ab2d8fa2e0659b83251b02061eba086597e2 resources/channels/duty-free-dubai/views/store/home.blade.php
 868f4e8cee03fe5d48e1fa56129ce3ab58f5dc85 resources/channels/duty-free-dubai/views/store/product.blade.php
 4633a7fc0435853015b7d659c2c28adcdd62c5c9 resources/channels/duty-free-dubai/views/store/search.blade.php
-77f03786582ab20a4dd62bbf1e8c1379d55fd1bd database/migrations/2026_11_28_230000_chat_inbox_v3.php
+cc3f2691298a2f4087c39de29782b66e2e059f7a database/migrations/2026_11_28_230000_chat_inbox_v3.php
