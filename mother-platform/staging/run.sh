@@ -37,7 +37,7 @@ if [ -f "$RES/DONE" ]; then note "already built: restart only"; php_conf; serve;
 note "NEW_REF=$NEW_REF BASE_REF=$BASE_REF"
 note "1/9 runtime"
 apk add --no-cache postgresql-dev postgresql-client libpq git unzip >/dev/null 2>&1 || note "apk problem"
-docker-php-ext-install pdo_pgsql >/dev/null 2>&1; php -m | grep -q pdo_pgsql && note "pdo_pgsql ok" || { note "pdo_pgsql MISSING"; }
+docker-php-ext-install pdo_pgsql pcntl >/dev/null 2>&1; php -m | grep -q pdo_pgsql && note "pdo_pgsql ok" || { note "pdo_pgsql MISSING"; }
 wget -qO /usr/local/bin/composer https://getcomposer.org/download/latest-stable/composer.phar && chmod +x /usr/local/bin/composer
 php_conf
 
