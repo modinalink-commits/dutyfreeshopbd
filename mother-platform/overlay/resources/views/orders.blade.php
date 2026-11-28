@@ -71,6 +71,28 @@ var bk=document.getElementById('bulk');if(bk)bk.addEventListener('submit',functi
 @if($isInc)@include('orders_incomplete')@else
 <div class="card oc">
 <form method="post" action="/admin/orders/bulk" id="bulk">@csrf
+<style id="ord-mobile">
+@media(max-width:900px){
+.otw,.otw .mc-ts,.otw .mc-sbox{overflow:visible!important;max-height:none!important}
+table.ordt,table.ordt tbody{display:block;width:100%}
+table.ordt thead{display:none}
+table.ordt tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:start;padding:10px;margin:0 0 10px;border:1px solid #E5E7EB;border-radius:12px;background:#fff}
+table.ordt tbody td{display:block;border:0!important;padding:0!important;min-width:0!important;width:auto!important;white-space:normal;background:transparent!important}
+table.ordt tbody td>*{max-width:100%}
+table.ordt{min-width:0!important;width:100%!important}
+table.ordt tbody tr{box-sizing:border-box;width:100%!important;grid-auto-rows:auto}
+table.ordt tbody tr,table.ordt tbody td{height:auto!important;max-height:none!important;overflow:visible!important}
+table.ordt tbody td{position:static!important}
+table.ordt tbody td:nth-child(1){grid-column:1;grid-row:1}
+table.ordt tbody td:nth-child(2){grid-column:2;grid-row:1;font-weight:700}
+table.ordt tbody td:nth-child(5){grid-column:3;grid-row:1;text-align:right;font-weight:700}
+table.ordt tbody td:nth-child(n+3):not(:nth-child(5)){grid-column:1/-1}
+table.ordt tbody td[colspan]{grid-column:1/-1}
+table.ordt tbody td.action-column{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #F1F5F9!important;padding-top:8px!important}
+table.ordt tbody td:nth-child(8):empty,table.ordt tbody td:nth-child(8):not(:has(*)){display:none}
+.owt .obk{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}.owt .obk>*{flex:none}
+}
+</style>
 <div class="otw"><table class="ordt"><thead><tr><th><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('#bulk input[name=\'ids[]\']').forEach(c=>c.checked=this.checked)"></th><th>Invoice</th><th>Customer</th><th>Product</th><th>Total to collect</th><th>Payment</th><th>Status / Note</th><th>Courier</th><th class="action-column">Action</th></tr></thead><tbody>
 @foreach($incTop as $io)@include('orders_inc_row', ['withPay'=>true,'o'=>$io, 'imgs'=>$incTopImgs, 'cid'=>null])@endforeach
 @forelse($orders as $o){!! $incHtml[$o->id] ?? '' !!}<tr class="st-{{ \Illuminate\Support\Str::slug($o->status ?? '') }}"><td><input type="checkbox" name="ids[]" value="{{ $o->id }}" data-inv="{{ $o->invoice }}" data-ip="{{ (int)($o->invoice_print_count ?? 0) }}" data-lp="{{ (int)($o->label_print_count ?? 0) }}" style="width:auto"></td><td><a href="/admin/orders/{{ $o->id }}" style="font-weight:600;color:#1D5FA8">{{ $o->invoice }}</a>@if(isset($dupInv[$o->id]))<div style="margin-top:2px"><span title="Marked as a duplicate; excluded from fulfilment" style="display:inline-block;background:#FFF1E8;color:#B45309;border:1px solid #FDBA74;border-radius:10px;padding:0 7px;font-size:10px;font-weight:700">Duplicate of {{ $dupInv[$o->id] }}</span></div>@elseif(isset($dupHint[$o->id]))<div style="margin-top:2px"><a href="/admin/orders/{{ $o->id }}" title="Same phone and amount as {{ $dupHint[$o->id]['invoice'] }} within 15 minutes. Open the order to review; use More ▾ → Mark as Duplicate if it is a repeat." style="display:inline-block;background:#FEF3C7;color:#B45309;border:1px solid #FCD34D;border-radius:10px;padding:0 7px;font-size:10px;font-weight:700;text-decoration:none">Possible Duplicate · {{ $dupHint[$o->id]['invoice'] }}</a></div>@endif<br>@php($__m = (int)\Carbon\Carbon::parse($o->created_at)->diffInMinutes(now()))<small title="{{ \Carbon\Carbon::parse($o->created_at)->timezone('Asia/Dhaka')->format('d M Y, h:i A') }}" style="color:#6B7280;font-weight:500;white-space:nowrap">{{ $__m < 1 ? 'just now' : ($__m < 60 ? $__m.' min ago' : ($__m < 1440 ? floor($__m / 60).' h ago' : floor($__m / 1440).' d ago')) }}</small>@if(($o->invoice_print_count ?? 0) > 0 || ($o->label_print_count ?? 0) > 0)<div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap">@if(($o->invoice_print_count ?? 0) > 0)<span title="Invoice printed {{ $o->invoice_print_count }} time(s), last {{ \Carbon\Carbon::parse($o->last_invoice_printed_at)->timezone('Asia/Dhaka')->format('d M Y, h:i A') }}" style="font-size:10px;font-weight:700;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;border-radius:6px;padding:0 5px">INV ✓{{ $o->invoice_print_count > 1 ? ' ×'.$o->invoice_print_count : '' }}</span>@endif @if(($o->label_print_count ?? 0) > 0)<span title="Label printed {{ $o->label_print_count }} time(s), last {{ \Carbon\Carbon::parse($o->last_label_printed_at)->timezone('Asia/Dhaka')->format('d M Y, h:i A') }}" style="font-size:10px;font-weight:700;background:#E6EFF9;color:#1D5FA8;border:1px solid #93C5FD;border-radius:6px;padding:0 5px">LBL ✓{{ $o->label_print_count > 1 ? ' ×'.$o->label_print_count : '' }}</span>@endif</div>@endif</td>

@@ -34,6 +34,9 @@ main .btn,main button{min-height:42px;font-size:14px}
 main table{font-size:13px}
 main [style*="grid-template-columns:1fr 1fr"],main [style*="grid-template-columns:2fr 1fr"],main [style*="grid-template-columns:1fr 2fr"]{grid-template-columns:minmax(0,1fr)!important}
 .fb,#dfmc-fab{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+/* tables: one page scroll, not a scroll box inside the page; wide tables still scroll sideways */
+main .mc-ts,main .mc-sbox{max-height:none!important}
+main .mc-ts thead th,main .mc-sbox thead th{position:static!important}
 }
 @media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}}
 </style>
