@@ -82,7 +82,7 @@ note "baseline (current main) ownership suite: $(grep -E 'passed' "$RES/ownershi
 note "5/9 NEW code (inbox-v3 $(echo "$NEW_REF" | cut -c1-8)) + migration checks"
 overlay "$NEW_REF" || { note "FATAL overlay new"; sleep 100000; }
 COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --optimize --no-interaction -q 2>&1 | tail -2
-mkdir -p /srv/tests; for f in chat_ownership_test.php inbox_v3_laravel_test.php inbox_v3_explain.php inbox_v3_seed_sample.php; do wget -q -O "/srv/tests/$f" "$RAW/$NEW_REF/mother-platform/tests/$f" || note "test download failed: $f"; done
+mkdir -p /srv/tests; for f in chat_ownership_test.php inbox_v3_laravel_test.php inbox_v3_explain.php inbox_v3_seed_sample.php inbox_v4_search_test.php; do wget -q -O "/srv/tests/$f" "$RAW/$NEW_REF/mother-platform/tests/$f" || note "test download failed: $f"; done
 {
   echo "### pending migrations before:"; php artisan migrate:status 2>&1 | grep -i pending
   echo "### php artisan migrate --pretend"; php artisan migrate --pretend --force 2>&1 | grep -v '^$'
@@ -112,6 +112,9 @@ STG_BASE=http://web php /srv/tests/inbox_v3_laravel_test.php > "$RES/v3.out" 2>&
 note "8/9 EXPLAIN (ANALYZE, BUFFERS) on 200k sample rows"
 ROWS=200000 OUT="$RES/explain.txt" php /srv/tests/inbox_v3_explain.php > "$RES/explain.out" 2>&1; echo $? > "$RES/explain.rc"
 
+note "8b/9 inbox v4 search tests on the 200k-row database"
+php /srv/tests/inbox_v4_search_test.php > "$RES/v4s.out" 2>&1; echo $? > "$RES/v4s.rc"
+
 note "9/9 clean up: only the sample conversations stay"
 for t in chat_threads chat_messages chat_notes chat_assign_events chat_follow_events chat_wait_notices chat_handoffs chat_order_requests; do PG -qc "truncate $t restart identity" >/dev/null 2>&1; done
 PG -qc "update users set active=true" >/dev/null 2>&1
@@ -130,6 +133,7 @@ rm -f /srv/app/storage/logs/laravel.log; serve
   echo "--- crash-test prerequisites: $(grep -h "php extensions" /dev/null; php -r 'echo "posix_kill=".(function_exists("posix_kill")?"yes":"NO")," pcntl=".(function_exists("pcntl_fork")?"yes":"NO");')"
   echo "--- EXISTING ownership suite on CURRENT MAIN (baseline, before inbox v3): exit $(cat "$RES/ownership_base.rc")"; grep -E "FAIL|passed|diag" "$RES/ownership_base.out" | cut -c1-260
   echo "--- EXISTING ownership suite on inbox v3 code (exit $(cat "$RES/ownership.rc"))"; grep -E "FAIL|passed|diag" "$RES/ownership.out" | cut -c1-260; grep -c PASS "$RES/ownership.out" | sed 's/^/PASS lines: /'
+  echo "--- inbox v4 SEARCH tests on the real endpoint (exit $(cat "$RES/v4s.rc"))"; cat "$RES/v4s.out"
   echo "--- EXPLAIN (exit $(cat "$RES/explain.rc"))"; cat "$RES/explain.out"
   echo "=========== END REPORT ==========="
 } > "$RES/report.txt"
