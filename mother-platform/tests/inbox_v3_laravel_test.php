@@ -176,11 +176,12 @@ $ctl->claim($rq('/admin/chat/thread/'.$t->id.'/claim', []), $t->id); $ctl->note(
 $ctl->reply($rq('/admin/chat/thread/'.$t->id.'/reply', ['body'=>'Hello', 'client_token'=>'q1']), $t->id);
 $ctl->followUp($rq('/admin/chat/thread/'.$t->id.'/follow-up', ['minutes'=>30, 'note'=>'x']), $t->id);
 ChatOwner::tick(); AiNudge::tick(); Chat::ingest('facebook', $t->external_id, 'Customer', 'ধন্যবাদ', null, 'mid.'.bin2hex(random_bytes(5)), ['page_ref'=>'P1']);
-try { Queue::assertNothingPushed(); $qOk = true; } catch (\Throwable $e) { $qOk = false; $qMsg = substr($e->getMessage(), 0, 200); } $pushed = implode(',', array_keys((array)Queue::pushedJobs()));
+$pj = (array)Queue::pushedJobs(); $qOk = count($pj) === 0; $pushed = implode(',', array_keys($pj));
 ok($qOk && $bc === 0, 'claim, note, reply, follow-up, worker tick, AI follow-up and a new customer message: 0 jobs pushed, 0 broadcast events'.($qOk && $bc === 0 ? '' : ' [pushed: '.$pushed.' | broadcasts: '.implode(',', $bcn).' | '.($qMsg ?? '').']'));
 ok($txn === [0], 'the send guard runs outside any database transaction (transaction level '.implode(',', $txn).')');
 $cfg = config('queue.default'); $ac = config('queue.connections.'.$cfg.'.after_commit');
-$files = array_merge(glob($APP.'/app/Support/Chat*.php'), array_map(fn($n) => $APP.'/app/Support/'.$n.'.php', ['AiNudge', 'AiChat', 'AiAgent', 'AiMemory', 'AiLearn', 'AiPlaybook']), [$APP.'/app/Http/Controllers/ChatController.php']); // the customer-chat path only (AiVerify belongs to order verification, not to chat) $hits = 0;
+// customer-chat path only (AiVerify is order verification, not chat)
+$files = array_merge(glob($APP.'/app/Support/Chat*.php'), array_map(fn($n) => $APP.'/app/Support/'.$n.'.php', ['AiNudge', 'AiChat', 'AiAgent', 'AiMemory', 'AiLearn', 'AiPlaybook']), [$APP.'/app/Http/Controllers/ChatController.php']); $hits = 0;
 $hl = []; foreach ($files as $f) { $n = preg_match_all('/ShouldQueue|ShouldBroadcast|::dispatch\(|dispatch\(|DB::transaction|beginTransaction|afterCommit/', (string)file_get_contents($f), $mm); $hits += $n; if ($n) $hl[] = basename($f).':'.implode('|', array_unique($mm[0])).' x'.$n; }
 ok($hits === 0, 'chat code contains no queued job, broadcast event, DB::transaction or afterCommit call ('.count($files).' files scanned; queue driver "'.$cfg.'", after_commit='.var_export($ac, true).'): the after-commit rule has nothing to hold back; the screen polls'.($hits === 0 ? '' : ' [found: '.implode('; ', $hl).']'));
 

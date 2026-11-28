@@ -185,6 +185,7 @@ ok(count(sends($t->external_id)) === 1 && outMsgs($t->id)->count() === 1 && !emp
 $t = thread(['assigned_to'=>$A, 'assigned_at'=>now()]);
 $r = run([[0, ['SEND_MS'=>'600', 'CRASH'=>'1'], 'reply', $A, $t->id, 'CRASH-MSG', 'tok2']]);
 $m = outMsgs($t->id)->first();
+echo '   [diag] crash run result: '.mb_substr(json_encode($r[0], JSON_UNESCAPED_UNICODE), 0, 400).' | stored status: '.($m->status ?? 'none')."\n";
 ok(!empty($r[0]['died']) && $m && $m->status === 'sending', 'server died mid-send: the message is kept as "sending", not shown as sent');
 $r = run([[0, [], 'reply', $A, $t->id, 'CRASH-MSG', 'tok2']]);
 ok(!empty($r[0]['dup']) && count(sends($t->external_id)) === 0, 'retry of that message is not sent a second time automatically');

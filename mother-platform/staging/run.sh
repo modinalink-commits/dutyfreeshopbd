@@ -128,8 +128,8 @@ rm -f /srv/app/storage/logs/laravel.log; serve
   echo "--- MIGRATION"; cat "$RES/migration.out" | cut -c1-300
   echo "--- NEW inbox v3 tests (exit $(cat "$RES/v3.rc"))"; cat "$RES/v3.out"
   echo "--- crash-test prerequisites: $(grep -h "php extensions" /dev/null; php -r 'echo "posix_kill=".(function_exists("posix_kill")?"yes":"NO")," pcntl=".(function_exists("pcntl_fork")?"yes":"NO");')"
-  echo "--- EXISTING ownership suite on CURRENT MAIN (baseline, before inbox v3): exit $(cat "$RES/ownership_base.rc")"; grep -E "FAIL|passed" "$RES/ownership_base.out" | cut -c1-260
-  echo "--- EXISTING ownership suite on inbox v3 code (exit $(cat "$RES/ownership.rc"))"; grep -E "FAIL|passed" "$RES/ownership.out" | cut -c1-260; grep -c PASS "$RES/ownership.out" | sed 's/^/PASS lines: /'
+  echo "--- EXISTING ownership suite on CURRENT MAIN (baseline, before inbox v3): exit $(cat "$RES/ownership_base.rc")"; grep -E "FAIL|passed|diag" "$RES/ownership_base.out" | cut -c1-260
+  echo "--- EXISTING ownership suite on inbox v3 code (exit $(cat "$RES/ownership.rc"))"; grep -E "FAIL|passed|diag" "$RES/ownership.out" | cut -c1-260; grep -c PASS "$RES/ownership.out" | sed 's/^/PASS lines: /'
   echo "--- EXPLAIN (exit $(cat "$RES/explain.rc"))"; cat "$RES/explain.out"
   echo "=========== END REPORT ==========="
 } > "$RES/report.txt"
