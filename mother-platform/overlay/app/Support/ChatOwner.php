@@ -182,12 +182,20 @@ class ChatOwner {
   /** Minutes an owner may leave a customer unanswered before the conversation goes back to the open list (Chat Settings; 0 = never). */
   public static function releaseMin(): int { $v = Sms::secret('chat_release_min'); return $v === null || $v === '' ? 20 : max(0, min(480, (int)$v)); }
   /** The owner is away: the conversation returns to the open list for everyone, and the old owner can no longer send in it (sending always checks the owner). */
+  /** Owner decision 28 Nov 2026: for the first live days the chat is NOT taken away from the owner. After the idle time (same minutes setting) the conversation is only FLAGGED: one staff note and one audit entry per waiting episode; it also shows under Overdue. Set the secret `chat_release_mode` to `release` to switch the old automatic return to the open list back on. */
   public static function releaseAbsent(): void {
     $min = self::releaseMin(); if ($min <= 0) return;
+    $release = Sms::secret('chat_release_mode') === 'release';
     $rows = DB::table('chat_threads')->whereNotNull('assigned_to')->where('awaiting_reply', true)->where('status', '!=', 'resolved')->whereNotNull('awaiting_since')
       ->where('awaiting_since', '<=', now()->subMinutes($min))->orderBy('awaiting_since')->limit(40)->get(['id', 'assigned_to', 'awaiting_since', 'name', 'phone']);
     foreach ($rows as $t) {
       $own = (int)$t->assigned_to; $nm = self::name($own);
+      if (!$release) {
+        if (!Cache::add('chat.idle.'.$t->id.'.'.strtotime((string)$t->awaiting_since), 1, 86400 * 2)) continue; // once per waiting episode
+        try { self::log((int)$t->id, 'idle_alert', $own, null, null, 'System', $nm.' has not replied for '.$min.' minutes (flag only, the chat stays with '.$nm.').'); } catch (\Throwable $e) {}
+        try { DB::table('chat_notes')->insert(['thread_id'=>$t->id, 'user_id'=>null, 'user_name'=>'System', 'body'=>'⚠ '.$nm.' '.$min.' minutes without a reply. The chat stays with '.$nm.'; a supervisor can reassign it.', 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
+        continue;
+      }
       if (!self::system((int)$t->id, null, 'release', $nm.' did not reply for '.$min.' minutes: back to the open list for everyone.')) continue;
       try { DB::table('chat_notes')->insert(['thread_id'=>$t->id, 'user_id'=>null, 'user_name'=>'System', 'body'=>$nm.' '.$min.' minutes without a reply. The conversation went back to the open list; whoever replies first becomes the owner.', 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
     }
