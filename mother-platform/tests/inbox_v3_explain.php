@@ -45,7 +45,7 @@ foreach (['all', 'late', 'waitcust', 'ourpending', 'overdue', 'reopened'] as $f)
   echo sprintf("endpoint f=%-10s %4d ms  returned %3d cards   counters: wait_cust=%d our_pending=%d overdue=%d reopened=%d\n", $f, $ms, count($d['threads']), $d['wait_cust'], $d['our_pending'], $d['overdue'], $d['reopened']);
   foreach ($log as $q) {
     if (!preg_match('/from "chat_threads"/i', $q->sql)) continue;
-    $sql = $bind($q->sql, $q->connection->prepareBindings($q->bindings)); $key = md5($sql); if (isset($seen[$key])) continue; $seen[$key] = true;
+    $sql = $bind($q->sql, $q->bindings); $key = md5($sql); if (isset($seen[$key])) continue; $seen[$key] = true;
     $label = $f.': '.preg_replace('/\s+/', ' ', mb_substr(preg_replace('/^select (count\(\*\) as aggregate|\*)?.*?from/is', '$1 from', $q->sql), 0, 110));
     $plan = array_map(fn($r) => (string)reset($r), DB::select('EXPLAIN (ANALYZE, BUFFERS) '.$sql));
     fwrite($full, "=== $label\n$sql\n".implode("\n", $plan)."\n\n");

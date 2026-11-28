@@ -122,13 +122,13 @@ else {
   };
   $good = 0; $rounds = 0; $dist = [];
   foreach ([[$A, $B], [$B, $A], [$A, $B], [$C, $D], [$A, $B, $C, $D], [$D, $C, $B, $A], [$A, $B, $C, $D, $S], [$A, $B], [$B, $C], [$C, $A]] as $users) {
-    $t = thread(); $r = race($users, $t->id); $rounds++;
+    $t = thread(); $r = $race($users, $t->id); $rounds++;
     $codes = array_map(fn($x) => $x[0], $r); sort($codes); $win = array_keys(array_filter($r, fn($x) => $x[0] === 200));
     $dist[] = count($users).'p:'.implode('/', $codes);
     if (count($win) === 1 && count(array_filter($codes, fn($c) => $c === 409)) === count($users) - 1 && owner($t->id) === (int)$win[0] && events($t->id, 'claim') === 1) $good++;
   }
   ok($good === $rounds, "$rounds real-HTTP races (2, 4 and 5 people at once): every round exactly one 200 and all others 409, the owner is the 200, one 'claim' audit line  [".implode(' ', $dist).']');
-  $t = thread(); $r1 = race([$A], $t->id); $r2 = race([$A], $t->id); $r3 = race([$B], $t->id);
+  $t = thread(); $r1 = $race([$A], $t->id); $r2 = $race([$A], $t->id); $r3 = $race([$B], $t->id);
   ok($r1[$A][0] === 200 && $r2[$A][0] === 200 && $r3[$B][0] === 409, 'the owner pressing again is 200 (already yours); another person later is 409 with the holder named');
   ok(str_contains((string)($r3[$B][1]['error'] ?? ''), 'held by'), '409 body explains who holds the chat: "'.mb_substr((string)($r3[$B][1]['error'] ?? ''), 0, 70).'..."');
 }
