@@ -191,7 +191,8 @@ class ChatOwner {
     foreach ($rows as $t) {
       $own = (int)$t->assigned_to; $nm = self::name($own);
       if (!$release) {
-        if (!Cache::add('chat.idle.'.$t->id.'.'.strtotime((string)$t->awaiting_since), 1, 86400 * 2)) continue; // once per waiting episode
+        if (!Cache::add('chat.idle.'.$t->id.'.'.strtotime((string)$t->awaiting_since), 1, 86400 * 2)) continue; // once per waiting episode (stops two workers at the same instant)
+        try { if (DB::table('chat_assign_events')->where('thread_id', $t->id)->where('action', 'idle_alert')->where('created_at', '>=', $t->awaiting_since)->exists()) continue; } catch (\Throwable $e) {} // and the audit log itself remembers it: a cleared cache or a restart cannot repeat the flag
         try { self::log((int)$t->id, 'idle_alert', $own, null, null, 'System', $nm.' has not replied for '.$min.' minutes (flag only, the chat stays with '.$nm.').'); } catch (\Throwable $e) {}
         try { DB::table('chat_notes')->insert(['thread_id'=>$t->id, 'user_id'=>null, 'user_name'=>'System', 'body'=>'⚠ '.$nm.' '.$min.' minutes without a reply. The chat stays with '.$nm.'; a supervisor can reassign it.', 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
         continue;
