@@ -31,6 +31,7 @@ serve() {
 }
 loop() { while true; do [ -f "$RES/report.txt" ] && cat "$RES/report.txt"; sleep 900; done; }
 
+if [ "$(cat $RES/RUN 2>/dev/null)" != "${RUN_ID:-1}" ]; then note "fresh run ${RUN_ID:-1}: clean schema + app dir"; rm -rf "$RES" /srv/app; mkdir -p "$RES"; until PGPASSWORD="$DB_PASSWORD" psql -h db -U mother -d mother -qc "drop schema public cascade; create schema public;" 2>/dev/null; do sleep 2; done; echo "${RUN_ID:-1}" > "$RES/RUN"; fi
 if [ -f "$RES/DONE" ]; then note "already built: restart only"; php_conf; serve; loop; fi
 
 note "NEW_REF=$NEW_REF BASE_REF=$BASE_REF"
@@ -65,7 +66,7 @@ note "4/9 BASE = current main code ($(echo "$BASE_REF" | cut -c1-8)): install, m
 overlay "$BASE_REF" || { note "FATAL overlay base"; sleep 100000; }
 rm -f database/migrations/0001_01_01_000000_create_users_table.php.bak
 php artisan migrate --force > "$RES/migrate_base.out" 2>&1; echo "base migrate exit=$? migrations=$(PG -Atc 'select count(*) from migrations')"
-tail -2 "$RES/migrate_base.out"
+tail -25 "$RES/migrate_base.out" | cut -c1-300
 php artisan mother:install >/dev/null 2>&1 || note "(mother:install reported a problem)"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q 2>&1 | tail -2
 serve
@@ -77,7 +78,7 @@ mkdir -p /srv/tests; for f in chat_ownership_test.php inbox_v3_laravel_test.php 
 {
   echo "### pending migrations before:"; php artisan migrate:status 2>&1 | grep -i pending
   echo "### php artisan migrate --pretend"; php artisan migrate --pretend --force 2>&1 | grep -v '^$'
-  echo "### migrate (real)"; S=$(date +%s%N); php artisan migrate --force 2>&1 | tail -3; E=$(date +%s%N); echo "took $(( (E - S) / 1000000 )) ms"
+  echo "### migrate (real)"; S=$(date +%s%N); php artisan migrate --force 2>&1 | tail -15 | cut -c1-300; E=$(date +%s%N); echo "took $(( (E - S) / 1000000 )) ms"
   echo "### after migrate: column / index / table"
   PG -Atc "select 'column reopened_at: '||count(*) from information_schema.columns where table_name='chat_threads' and column_name='reopened_at'"
   PG -Atc "select 'index: '||indexdef from pg_indexes where indexname='chat_threads_reopened_at_ix'"
@@ -115,7 +116,8 @@ rm -f /srv/app/storage/logs/laravel.log; serve
 {
   echo "=========== STAGING REPORT (code $(echo "$NEW_REF" | cut -c1-8), base main $(echo "$BASE_REF" | cut -c1-8)) ==========="
   echo "--- environment: $LV, PHP $(php -r 'echo PHP_VERSION;'), PostgreSQL $(PG -Atc 'show server_version')"
-  echo "--- MIGRATION"; cat "$RES/migration.out"
+  echo "--- BASE MIGRATE (tail)"; tail -12 "$RES/migrate_base.out" | cut -c1-300
+  echo "--- MIGRATION"; cat "$RES/migration.out" | cut -c1-300
   echo "--- NEW inbox v3 tests (exit $(cat "$RES/v3.rc"))"; cat "$RES/v3.out"
   echo "--- EXISTING ownership regression suite (exit $(cat "$RES/ownership.rc"))"; grep -E "FAIL|passed" "$RES/ownership.out"; grep -c PASS "$RES/ownership.out" | sed 's/^/PASS lines: /'
   echo "--- EXPLAIN (exit $(cat "$RES/explain.rc"))"; cat "$RES/explain.out"
