@@ -55,12 +55,10 @@ class AiLearn {
       $res = Http::withHeaders(['x-api-key'=>$key, 'anthropic-version'=>'2023-06-01'])->timeout(120)->post('https://api.anthropic.com/v1/messages', ['model'=>'claude-sonnet-5-5', 'max_tokens'=>4000, 'system'=>$sys, 'messages'=>[['role'=>'user', 'content'=>"EXISTING LIST (latest lines only, do not repeat them):\n".($old ? implode("\n", array_slice(self::lines(), 0, 200)) : '(empty)')."\n\nCUSTOMER MESSAGES (last ".$days." days):\n".implode("\n", $lines)]]]);
       if (!$res->ok()) return ['ok'=>false, 'why'=>'AI '.$res->status().' '.mb_substr((string)($res->json('error.message') ?? ''), 0, 120)];
       $t = trim(collect($res->json('content') ?? [])->where('type', 'text')->pluck('text')->implode("\n"));
-      $keep = []; foreach (preg_split('/\R/u', $t) as $l) { $l = trim($l); if ($l === '' || !preg_match('/^(প্রশ্ন|শব্দ):/u', $l)) continue; if (preg_match('/\d{5,}|https?:|৳|টাকা\s*\d|\d+\s*%/u', $l)) continue; $keep[] = mb_substr($l, 0, 300); }
-      $keep = array_slice(array_values(array_unique($keep)), 0, 150);
-      $have = array_flip(array_map('mb_strtolower', self::lines())); $new = array_values(array_filter($keep, fn($l) => !isset($have[mb_strtolower($l)])));
-      if (!$new) return ['ok'=>true, 'n'=>0]; // nothing new tonight is normal
-      Sms::setSecret('ai_kb_learned', implode("\n", array_merge($new, self::lines()))); // newest on top; the old lines are kept, there is no limit
-      $keep = $new;
+      $keep = []; foreach (preg_split('/\R/u', $t) as $l) { $l = trim($l); if ($l === '' || !preg_match('/^(প্রশ্ন|শব্দ):/u', $l)) continue; if (preg_match('/\d{5,}|https?:|@|৳|টাকা\s*\d|\d+\s*%/u', $l)) continue; $keep[] = mb_substr($l, 0, 200); }
+      $keep = array_slice(array_values(array_unique($keep)), 0, 80);
+      if (count($keep) < 5) return ['ok'=>false, 'why'=>'result too short'];
+      Sms::setSecret('ai_kb_learned', implode("\n", $keep));
       \Illuminate\Support\Facades\Cache::forget('ai.facts4');
       try { DB::table('audit_logs')->insert(['user_id'=>null, 'user_name'=>'AI learn', 'action'=>'ai.learn', 'subject'=>'AI learned notes updated ('.count($keep).' lines)', 'ip'=>null, 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
       return ['ok'=>true, 'n'=>count($keep)];

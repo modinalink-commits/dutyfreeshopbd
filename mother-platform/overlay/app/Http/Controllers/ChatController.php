@@ -302,7 +302,7 @@ class ChatController extends Controller {
   }
   /** Fix the AI reply language for one conversation (auto = follow the customer). Only wording changes; facts stay the same. */
   public function lang(Request $r, $id) {
-    $v = (string)$r->input('lang', 'auto'); if (!in_array($v, ['auto', 'bangla', 'english', 'banglish'], true)) return response()->json(['ok'=>false], 422);
+    $v = (string)$r->input('lang', 'auto'); if (!in_array($v, ['auto', 'bangla', 'english', 'banglish', 'hindi', 'hinglish'], true)) return response()->json(['ok'=>false], 422);
     DB::table('chat_threads')->where('id', $id)->update(['ai_lang'=>$v === 'auto' ? null : $v, 'updated_at'=>now()]);
     return response()->json(['ok'=>true, 'lang'=>$v]);
   }
