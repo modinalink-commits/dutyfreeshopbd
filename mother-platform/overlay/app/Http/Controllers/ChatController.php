@@ -378,6 +378,8 @@ class ChatController extends Controller {
       if (!empty($t->reported_at) && empty($t->report_solved_at)) $why[] = 'the customer\'s complaint is still open';
       if ($why && $reason === '') return response()->json(['ok'=>false, 'need_reason'=>true, 'why'=>implode('; ', $why)]);
       Chat::fuEnd($t, 'Conversation closed', 'ended', auth()->user());
+      // owner 30 Nov 2026: closing the chat by hand (the staff member already confirmed with a reason above) also settles an open complaint, otherwise a closed chat stays stuck in the Complaint box
+      if (!empty($t->reported_at) && empty($t->report_solved_at)) $upd += ['report_solved_at'=>now(), 'report_solved_by'=>mb_substr((string)(auth()->user()->name ?? 'staff'), 0, 120)];
       $upd += ['unread'=>0, 'awaiting_reply'=>false, 'needs_human'=>false, 'handoff_at'=>null, 'handoff_reason'=>null, 'ai_paused'=>false] + Chat::fuClear() + (Chat::v3Ready() ? ['reopened_at'=>null] : []);
     }
     DB::table('chat_threads')->where('id', $id)->update($upd);
