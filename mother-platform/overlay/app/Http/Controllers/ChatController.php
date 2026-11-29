@@ -14,7 +14,18 @@ class ChatController extends Controller {
 
   /** "Our Action Pending": the customer is waiting and the next move is a person's (hand-off, needs a person, held by someone, or a request only a person can handle). */
     /** Waiting for Customer: we have answered (or the status says waiting) and the customer owes the next message. Same rule as the board column. */
-    public static function waitScope($q) { $q->where(fn($x) => $x->whereNotNull('assigned_to')->orWhereNotIn('id', self::aiScope(DB::table('chat_threads'))->select('id'))); if (Chat::fuReady()) $q->whereNull('follow_up_at'); return $q->where('status', '!=', 'resolved')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->where(fn($w) => $w->where('status', 'waiting')->orWhereNotNull('last_successful_agent_reply_at')); }
+    /** Hand-offs that no person of the team has answered yet: the customer is waiting for US, so they are not "Waiting for Customer" (same rule as the board's New column, Chat::teamDue). */
+    public static function waitDueIds(): array {
+        try {
+            $rows = self::waitBase(DB::table('chat_threads'))->whereNotNull('handoff_at')->get(['id', 'status', 'handoff_at', 'handoff_reason', 'last_customer_message_at']);
+            if ($rows->isEmpty()) return [];
+            $ids = $rows->pluck('id')->all(); $hum = Chat::lastHumanOut($ids); $cnf = Chat::lastConfirmOut($ids); $out = [];
+            foreach ($rows as $t) if (Chat::teamDue($t, Chat::answeredAt($t, isset($hum[$t->id]) ? (string)$hum[$t->id] : null, isset($cnf[$t->id]) ? (string)$cnf[$t->id] : null))) $out[] = (int)$t->id;
+            return $out;
+        } catch (\Throwable $e) { return []; }
+    }
+    public static function waitScope($q) { self::waitBase($q); if ($ex = self::waitDueIds()) $q->whereNotIn('id', $ex); return $q; }
+    public static function waitBase($q) { $q->where(fn($x) => $x->whereNotNull('assigned_to')->orWhereNotIn('id', self::aiScope(DB::table('chat_threads'))->select('id'))); if (Chat::fuReady()) $q->whereNull('follow_up_at'); return $q->where('status', '!=', 'resolved')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->where(fn($w) => $w->where('status', 'waiting')->orWhereNotNull('last_successful_agent_reply_at')); }
 
   public static function ourScope($q) {
     return $q->where('status', '!=', 'resolved')->where('awaiting_reply', true)->where(function ($w) {
