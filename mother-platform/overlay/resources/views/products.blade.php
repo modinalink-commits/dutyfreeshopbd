@@ -36,6 +36,26 @@ draw(cs,cc);cat.addEventListener('change',function(){draw('','')});sub.addEventL
 .catalog-table .pcat{font-size:12px;line-height:1.35}.catalog-table .pcat span{color:#8B93A1}
 .catalog-table .pill{font-size:11px;padding:2px 8px}.catalog-table .act .btn,.catalog-table .act button{height:32px;padding:0 10px;font-size:12px}.catalog-table td.act{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.catalog-table .act .btn,.catalog-table .act button{margin:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1}
 </style>
+<style id="prod-mobile">
+@media(max-width:900px){
+table.catalog-table,table.catalog-table tbody{display:block;width:100%}
+table.catalog-table thead{display:none}
+table.catalog-table tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:start;padding:10px;margin:0 0 10px;border:1px solid #E5E7EB;border-radius:12px;background:#fff}
+table.catalog-table tbody td{display:block;border:0!important;padding:0!important;min-width:0!important;width:auto!important;white-space:normal;background:transparent!important}
+table.catalog-table tbody td>*{max-width:100%}
+table.catalog-table tbody td:nth-child(1){grid-column:1;grid-row:1/span 5}
+table.catalog-table tbody td:nth-child(n+2){grid-column:2/-1}
+table.catalog-table tbody td[colspan]{grid-column:1/-1}
+table.catalog-table{min-width:0!important;width:100%!important}
+table.catalog-table tbody tr{box-sizing:border-box;width:100%!important;grid-auto-rows:auto}
+table.catalog-table tbody tr,table.catalog-table tbody td{height:auto!important;max-height:none!important;overflow:visible!important}
+table.catalog-table tbody td{position:static!important}
+table.catalog-table tbody td.mc-h{display:none!important}
+table.catalog-table tbody td *{white-space:normal!important}
+table.catalog-table tbody td:nth-child(6){grid-column:2/-1}
+table.catalog-table tbody td:last-child{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #F1F5F9!important;padding-top:8px!important}
+}
+</style>
 <div style="overflow-x:auto"><table class="catalog-table"><thead><tr><th><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('#pbulk input[name=\'ids[]\']').forEach(c=>c.checked=this.checked)"></th><th class="pc">Product</th><th>Category · Brand</th><th>Price block</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead><tbody>
 @forelse($products as $p)@php $sale = (float)$p->price; $offer = $p->offer_price !== null ? (float)$p->offer_price : null; $sell = $offer ?? $sale; $__adm = \App\Support\ProfitFloor::admin(); $__avg = \App\Support\ProfitFloor::base($p); $m = $__avg > 0 ? round(($sell - $__avg) / $__avg * 100, 1) : 0; $__stt = !empty($p->parent_product_id) ? ['Single Packet', '#6B7280'] : \App\Support\ProfitFloor::state($__avg, $sell); $st = !$p->published ? ['Unpublished',''] : ($p->stock <= 0 ? [(\App\Support\StockGuard::stockLabel($p) === 'Out of Stock' ? 'Hidden · Out of Stock' : 'Sourcing Stock'),'red'] : ($p->stock <= 5 ? [(\App\Support\StockGuard::mode($p->category_id ?? null) === 'STOCK_CONTROLLED' ? 'Low' : 'Sourcing Stock'),''] : ['Active','ok'])); @endphp
 <tr><td><input type="checkbox" name="ids[]" value="{{ $p->id }}" style="width:auto"></td><td class="pc"><div class="catalog-product-cell"><img class="catalog-product-thumb" src="{{ $p->image ?: '/product-placeholder' }}" alt="{{ $p->name }}" loading="lazy" width="44" height="44" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/product-placeholder'"><div class="catalog-product-info"><div class="product-name">{{ $p->name }}</div><div class="product-sku">SKU: {{ $p->sku ?: $p->id }}{{ $p->size ? ' · '.$p->size : '' }}</div></div></div></td><td class="pcat">{{ $p->category ?: '—' }}<br><span>Brand: {{ $p->brand ?: '—' }}</span></td>
