@@ -1989,6 +1989,8 @@ public/channels/duty-free-dubai/fonts/plus-jakarta-sans-latin-700-normal.woff2
 public/channels/duty-free-dubai/fonts/plus-jakarta-sans-latin-800-normal.woff2
 public/channels/duty-free-dubai/logo/apple-touch-icon.png
 public/channels/duty-free-dubai/logo/favicon-32x32.png
+public/channels/duty-free-dubai/logo/favicon-16x16.png
+public/channels/duty-free-dubai/logo/favicon-48x48.png
 public/channels/duty-free-dubai/logo/favicon.ico
 public/channels/duty-free-dubai/logo/favicon.svg
 public/channels/duty-free-dubai/logo/footer-light.svg

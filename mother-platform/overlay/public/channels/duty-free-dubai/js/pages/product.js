@@ -29,7 +29,7 @@
         D.cart.set(p.id, Math.max(D.cart.qty(p.id), qty)); location.hash = '#/checkout';
       });
       document.getElementById('add').addEventListener('click', function () {
-        if (D.cart.add(p.id, qty)) { D.toast(p.name + ' · Added'); document.getElementById('viewcart').style.display = ''; inc.hidden = false; inc.className = 'note ok'; inc.textContent = D.cart.qty(p.id) + ' in your cart.'; }
+        if (D.cart.add(p.id, qty)) { D.toast(p.name + ' · Added'); var ab = this; ab.textContent = 'Added ✓'; ab.classList.add('done'); clearTimeout(ab._t); ab._t = setTimeout(function () { ab.textContent = 'Add to cart'; ab.classList.remove('done'); }, 1400); D.cartPulse(); document.getElementById('viewcart').style.display = ''; inc.hidden = false; inc.className = 'note ok'; inc.textContent = D.cart.qty(p.id) + ' in your cart.'; }
       });
     }
     return p.name;

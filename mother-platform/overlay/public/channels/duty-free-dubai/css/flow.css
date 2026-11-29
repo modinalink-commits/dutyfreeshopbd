@@ -264,3 +264,21 @@
 @media (max-width: 560px) { .accbox { padding: 16px; } .codebox { grid-template-columns: 1fr; } .codebox .btn { margin-bottom: 0; } .acc-top .btn { margin-left: auto; } }
 .accbox .t2 .err:empty { display: none; }
 .accbox form { gap: 12px; }
+
+/* ---- Motion (owner 29 Nov 2026): hero entrance waits for the age gate, cards fade in once, clearer hover zoom and add-to-cart feedback ---- */
+.gate-open .hero .txt > *, .gate-open .hero .art { animation-play-state: paused; }
+@keyframes cardin { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes icpop { 0% { transform: scale(1); } 45% { transform: scale(1.28); } 100% { transform: scale(1); } }
+@keyframes cartpulse { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .card.rv { opacity: 0; }
+  .card.rv-in { animation: cardin .45s cubic-bezier(.2,.7,.2,1) both; }
+  .card .buy .split .ic.done svg { animation: icpop .4s ease; }
+  .cartbtn.pulse { animation: cartpulse .4s ease; }
+  .pbtns .btn.done { animation: cartpulse .4s ease; }
+}
+.card .buy .split .ic { transition: background-color .25s ease; }
+.card .buy .split .ic.done, .card .buy .split .ic.done:hover { background: #0d6b36; }
+.pbtns .btn.done { background: #0d6b36; color: #fff; border-color: #0d6b36; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #0d6b36; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .card:hover .pic img { transform: scale(1.07); } }
+.card .pic { overflow: hidden; }
