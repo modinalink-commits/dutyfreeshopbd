@@ -836,6 +836,10 @@ class ChatController extends Controller {
               if (($aid === '' || $aid === '263902037430900') && !empty($m['recipient']['id']) && ($tt = DB::table('chat_threads')->where(['channel'=>$ch, 'external_id'=>(string)$m['recipient']['id']])->first())
                 && !DB::table('chat_messages')->where('ext_id', $m['message']['mid'] ?? '-')->exists()) {
                 $eb = (string)($m['message']['text'] ?? ''); if ($eb === '') $eb = '[attachment]';
+                // Instagram echoes carry no app id: an echo of what WE just sent (AI or staff from this inbox) is not a person answering from the Page inbox.
+                // Same text sent from here in the last 3 minutes = our own message: remember its id and leave the chat (and the AI) as it is.
+                $own = $eb !== '[attachment]' ? DB::table('chat_messages')->where('thread_id', $tt->id)->where('dir', 'out')->where('created_at', '>=', now()->subMinutes(3))->whereRaw("coalesce(user_name, '') <> 'Page inbox'")->orderByDesc('id')->limit(12)->get(['id', 'ext_id', 'body'])->first(fn($x) => (string)$x->body === mb_substr($eb, 0, 4000) || (mb_strlen($eb) >= 12 && str_contains((string)$x->body, $eb))) : null;
+                if ($own) { if (empty($own->ext_id) && !empty($m['message']['mid'])) DB::table('chat_messages')->where('id', $own->id)->update(['ext_id'=>$m['message']['mid']]); continue; }
                 DB::table('chat_messages')->insert(['thread_id'=>$tt->id, 'dir'=>'out', 'kind'=>'text', 'body'=>mb_substr($eb, 0, 4000), 'ext_id'=>$m['message']['mid'] ?? null, 'user_name'=>'Page inbox', 'status'=>'sent', 'created_at'=>now(), 'updated_at'=>now()]);
                 DB::table('chat_threads')->where('id', $tt->id)->update(['last_message'=>mb_substr($eb, 0, 300), 'last_dir'=>'out', 'last_at'=>now(), 'ai_paused'=>true]); // a person answered from the Page inbox: the AI steps back
                 Chat::replied((int)$tt->id, now());
