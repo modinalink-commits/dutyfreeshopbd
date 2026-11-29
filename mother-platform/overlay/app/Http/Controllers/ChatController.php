@@ -40,6 +40,8 @@ class ChatController extends Controller {
         ->orWhere(fn($x) => $x->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now()));
     });
   }
+  /** True once the closed_at column exists (migration 2026_11_30_040000); the Closed list falls back to the old order before that. */
+  private static function closedReady(): bool { static $ok = null, $at = 0; if ($ok === true || time() - $at < 60) return (bool)$ok; $at = time(); try { $ok = \Illuminate\Support\Facades\Schema::hasColumn('chat_threads', 'closed_at'); } catch (\Throwable $e) { $ok = false; } return (bool)$ok; }
   public function threads(Request $r) {
     \App\Support\OpcacheGuard::tick();
     $q = DB::table('chat_threads');
@@ -75,7 +77,7 @@ class ChatController extends Controller {
     // The one exception is the "Late replies" list: it is the SLA list, longest waiting first.
     $lcm = "coalesce(last_customer_message_at, last_at)"; $slaFirst = $f === 'late' || $f === 'overdue';
     $rows = $q->orderByRaw("case when status <> 'resolved' and awaiting_reply then 1 when status <> 'resolved' and (status = 'waiting' or coalesce(needs_human, false)) then 2 when status <> 'resolved' then 3 else 4 end")
-      ->orderByRaw($slaFirst ? "case when status <> 'resolved' and awaiting_reply then coalesce(" . (\App\Support\ChatOwner::ready() ? 'awaiting_since, ' : '') . "last_customer_message_at, last_at) end asc nulls last" : "$lcm desc")->orderByDesc('id')->limit(120)->get();
+      ->orderByRaw($slaFirst ? "case when status <> 'resolved' and awaiting_reply then coalesce(" . (\App\Support\ChatOwner::ready() ? 'awaiting_since, ' : '') . "last_customer_message_at, last_at) end asc nulls last" : ($f === 'resolved' && self::closedReady() ? "closed_at desc nulls last, $lcm desc" : "$lcm desc"))->orderByDesc('id')->limit(120)->get(); /* owner 30 Nov 2026: the Closed list (and the board's Closed column) shows the chat closed last on top and the one closed first at the bottom */
     $orq = 0; try { $orq = (int)DB::table('chat_order_requests')->where('status', 'review')->count(); } catch (\Throwable $e) {}
     $hum = 0; try { $hum = (int)Chat::humanScope($T())->count(); } catch (\Throwable $e) {}
     $rep = 0; try { $rep = (int)$T()->whereNotNull('reported_at')->whereNull('report_solved_at')->count(); } catch (\Throwable $e) {}
