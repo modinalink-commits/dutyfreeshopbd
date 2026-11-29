@@ -183,3 +183,51 @@
 .sumbox .cpbox { display: flex; gap: 8px; } .sumbox .cpbox input { flex: 1; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; }
 .sumbox .cpbox .btn { min-height: 42px; }
 @media (max-width: 760px) { .co { display: flex; flex-direction: column; } .sumbox { position: static; } #c-go { position: sticky; bottom: 8px; } }
+
+/* ---- Store filters panel (owner 29 Nov 2026): Category / Brand / Price range, bottom sheet on mobile ---- */
+.fpanel { position: sticky; top: 104px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.fp-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+.fp-head h2 { font-size: 1.3rem; margin: 0; flex: 1; }
+.fp-clear, .fp-more { appearance: none; border: 0; background: none; padding: 6px 0; color: var(--or-d); font-weight: 700; cursor: pointer; font-size: .95rem; }
+.fp-clear:disabled { color: var(--faint); cursor: default; }
+.fp-clear:not(:disabled):hover, .fp-more:hover { text-decoration: underline; }
+.fp-x { display: none; appearance: none; border: 1px solid var(--line); background: #fff; width: 40px; height: 40px; border-radius: 50%; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.fp-body { overflow-y: auto; padding: 0 20px 14px; overscroll-behavior: contain; }
+.fsec { border-bottom: 1px solid var(--line); padding: 4px 0 12px; }
+.fsec h3 { margin: 0; font-size: 1.05rem; }
+.fsec-h { appearance: none; border: 0; background: none; width: 100%; min-height: 48px; padding: 0; display: flex; align-items: center; justify-content: space-between; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: left; }
+.fsec-h svg { transition: transform .2s ease; flex: none; }
+.fsec-h[aria-expanded="false"] svg { transform: rotate(180deg); }
+.fsec:has(.fsec-h[aria-expanded="false"]) { padding-bottom: 4px; }
+.fopt { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; font-weight: 500; }
+.fopt input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--or-d); cursor: pointer; }
+.fopt span { min-width: 0; overflow-wrap: anywhere; }
+.fstock { padding-top: 10px; min-height: 48px; }
+.fsearch { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--mute); background: #fff; }
+.fsearch:focus-within { border-color: var(--navy); }
+.fsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; height: 100%; }
+.fnone { color: var(--mute); font-size: .92rem; margin: 6px 0; }
+.fprice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fprice label { display: grid; gap: 4px; font-size: .84rem; color: var(--mute); font-weight: 600; }
+.fprice input { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+.fp-foot, .fp-open, .fback { display: none; }
+.lhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.lhead .result { margin: 0; flex: 1; min-width: 120px; }
+.lsort { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--mute); font-weight: 600; white-space: nowrap; }
+.lsort .sel { width: auto; height: 42px; }
+.fpanel [hidden], .lhead [hidden] { display: none !important; }
+@media (max-width: 980px) {
+  .fpanel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 70; max-height: 86vh; border-radius: 20px 20px 0 0; border-width: 1px 0 0; transform: translateY(102%); visibility: hidden; transition: transform .28s ease, visibility 0s linear .28s; box-shadow: 0 -12px 40px rgba(0,0,0,.2); }
+  .fpanel.open { transform: none; visibility: visible; transition: transform .28s ease; }
+  .fback { display: block; position: fixed; inset: 0; z-index: 69; background: rgba(20,17,15,.45); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+  .fback.open { opacity: 1; pointer-events: auto; }
+  .fp-x { display: block; }
+  .fopt { min-height: 46px; }
+  .fp-foot { display: block; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: #fff; }
+  .fp-foot .btn { width: 100%; margin: 0; box-shadow: none; }
+  .fp-open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--navy); background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  body.fp-lock { overflow: hidden; }
+  .lsort span { display: none; }
+  .lhead { flex-wrap: nowrap; gap: 10px; } .lhead .result { min-width: 0; font-size: .88rem; } .lsort .sel { max-width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) { .fpanel, .fback, .fsec-h svg { transition: none !important; } }
