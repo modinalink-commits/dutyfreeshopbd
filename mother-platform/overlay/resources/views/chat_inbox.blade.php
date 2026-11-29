@@ -388,6 +388,11 @@ main{padding-top:6px!important;padding-bottom:6px!important}
 .mbx .th .l4{margin-top:2px;flex-wrap:nowrap;overflow:hidden;gap:4px}.mbx .th .l4>*{flex:none}
 .mbx .th .l4 .bg.open,.mbx .th .l4 .bg.new,.mbx .th .l4 .bg.resolved,.mbx .th .l4 .bg.waiting,.mbx .th .l4 .bg.human,.mbx .th .l4 .bg.ai,.mbx .th .l4 .st2.aw,.mbx .th .l4 .st2.old{display:none}
 .mbx .th .nm{font-size:12.5px}.mbx .th .lm{font-size:11.5px;margin-top:0}
+/* v2: call line + status chips stay on one line each; Receive is never clipped */
+.mbx .th .l4{flex-wrap:wrap;overflow:visible}.mbx .th .l4 .bg.tp,.mbx .th .l4 .bg.md,.mbx .th .l4 .st2.rp{display:none}
+.mbx .th .l4 .rcv{margin-left:auto;order:9}
+.mbx .th .lc{flex-wrap:nowrap;overflow:hidden;white-space:nowrap;margin-top:1px}.mbx .th .lc .lch{display:none}.mbx .th .lc>*{flex:none}
+.mbx .th .lg{flex-wrap:nowrap;overflow:hidden;margin:2px 0 0}.mbx .th .lg>*{flex:none}
 </style>
 <div id="ibtop" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"><div style="flex:1"><h1 style="margin:0">Messages <span id="ibu"></span></h1><span style="font-size:12px;color:#6B7280">Facebook, Instagram, WhatsApp and Website Chat in one inbox.</span></div><div id="ibsh" hidden></div><div class="ibtl" id="ibtl"><button type="button" id="ibup" title="Fetch the latest messages. This never marks anything as seen.">↻ Update</button><button type="button" id="ibm">🔔 Sound on</button></div><div class="ibvw" id="ibvw" role="tablist"><button type="button" data-v="board">Message Dashboard</button><button type="button" data-v="inbox">Inbox</button></div>
 </div>
