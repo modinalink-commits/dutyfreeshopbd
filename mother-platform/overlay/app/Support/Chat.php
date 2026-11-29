@@ -705,7 +705,8 @@ class Chat {
       if ($ext && isset($lb) && mb_strlen($lb) <= 40 && preg_match('/^(yes|yeah|y|ji|jii|han|ha|haa|hya|hyan|confirm(ed)?|ok(ay)?|ঠিক আছে|হ্যাঁ|হ্যা|হা|জি|জী|কনফার্ম)[\s.!]*$/iu', $lb)
         && ($lo = DB::table('chat_messages')->where('thread_id', $tid)->where('dir', 'out')->orderByDesc('id')->first(['kind', 'created_at'])) && $lo->kind === 'invoice' && $lo->created_at >= now()->subHours(48)->toDateTimeString()) return;
       $k = 'ai.t.'.$tid.'.'.now()->format('YmdH'); \Illuminate\Support\Facades\Cache::add($k, 0, 4000);
-      if (\Illuminate\Support\Facades\Cache::increment($k) > 25) return;
+      // safety limit per conversation and hour (stops loops). Owner 30 Nov 2026: was 25 and silent (his own test chat hit it and simply got no answer); now 40, and when it is reached the chat goes to the people queue at once instead of sitting unanswered
+      if (\Illuminate\Support\Facades\Cache::increment($k) > 40) { try { DB::table('chat_threads')->where('id', $tid)->where('awaiting_reply', true)->update(['needs_human'=>true, 'updated_at'=>now()]); } catch (\Throwable $e) {} return; }
       $d = 'ai.n.'.now()->format('Ymd'); \Illuminate\Support\Facades\Cache::add($d, 0, 90000);
       if (\Illuminate\Support\Facades\Cache::increment($d) > 1500) return;
       $rows = DB::table('chat_messages')->where('thread_id', $tid)->orderByDesc('id')->limit(10)->get()->reverse()->values();
@@ -726,8 +727,14 @@ class Chat {
         }
       } catch (\Throwable $e) {}
       if (AiAgent::on()) {
-        try { if (Sms::secret('ai_typing') !== '0') self::typing($t); } catch (\Throwable $e) {} // owner 30 Nov 2026: the customer sees "typing…" while the AI writes its answer (web dots, Messenger typing_on, WhatsApp typing indicator)
+        $tyAt = 0.0; try { if (Sms::secret('ai_typing') !== '0') { self::typing($t); $tyAt = microtime(true); } } catch (\Throwable $e) {} // owner 30 Nov 2026: the customer sees "typing…" while the AI writes its answer (web dots, Messenger typing_on, WhatsApp typing indicator)
         $lastIn = $rows->last(); $txt = AiAgent::replyThread($tid, $hist, (int)$lastIn->id, (string)($lastIn->body !== '' ? $lastIn->body : ($lastIn->transcript ?? '')));
+        if ($txt === null && $ext) { // the AI call failed (network / provider error): no silent drop
+          if ($lock) \Illuminate\Support\Facades\Cache::forget($lock); if ($claim) DB::table('chat_messages')->where('id', $claim)->update(['ai_claim_at'=>null]);
+          if ($depth < 1) { sleep(2); self::aiReply($tid, $depth + 1); return; }
+          try { DB::table('chat_threads')->where('id', $tid)->where('awaiting_reply', true)->update(['needs_human'=>true, 'updated_at'=>now()]); } catch (\Throwable $e) {}
+          return;
+        }
         if ($txt === null) goto legacy;
         // a hand-off pauses the AI on purpose; its own closing message must still reach the customer
         if (AiChat::paused(DB::table('chat_threads')->find($tid)) && !DB::table('chat_handoffs')->where('thread_id', $tid)->where('created_at', '>', now()->subMinutes(2))->exists()) return;
@@ -735,6 +742,8 @@ class Chat {
         $ho = !empty(ChatOwner::$handoffRun[$tid]);
         if (!$ho && ChatOwner::ownerId($tid) !== null) return;
         if ($ext) $txt = mb_substr($txt, 0, 1900);
+        // the answer is often ready in about a second, too fast for the customer to notice "typing…": it stays visible for at least 3 seconds
+        if ($tyAt > 0 && ($left = 3.0 - (microtime(true) - $tyAt)) > 0.05) usleep((int)(min(3.0, $left) * 1000000));
         [$sent, $err] = self::aiDeliver($t, $txt, $ho);
         if (!$sent && ChatOwner::$refused) return; // refused by the ownership guard: nothing was sent and nothing is shown to the customer
         if (!$sent && $claim) DB::table('chat_messages')->where('id', $claim)->update(['ai_claim_at'=>null]); // a failed send may be tried again
