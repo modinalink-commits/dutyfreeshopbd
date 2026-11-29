@@ -315,7 +315,7 @@ class Chat {
    *  any other account can be switched off by listing its id in the setting chat_notify_off (comma separated). The unread count and the inbox itself are not affected. */
   public static function notifyUser($u): bool {
     if (!$u) return false;
-    if ((string)($u->role ?? '') === 'super') return false;
+    if (in_array((string)($u->role ?? ''), ['super', 'admin'], true)) return false;
     try { $off = array_filter(array_map('trim', explode(',', (string)Sms::secret('chat_notify_off')))); return !in_array((string)$u->id, $off, true); } catch (\Throwable $e) { return true; }
   }
   /** Set only by staleTick around one aiReply call: lets the AI answer inside staff hours after the wait limit. */
