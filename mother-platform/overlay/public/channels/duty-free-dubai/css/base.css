@@ -203,6 +203,7 @@ dialog::backdrop { background: rgba(20,17,15,.4); -webkit-backdrop-filter: blur(
 .hero .acts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .hero .art { width: 100%; height: 100%; display: grid; place-items: center; }
 .hero .art svg { width: 100%; height: auto; max-height: 330px; display: block; }
+.hero .art img { width: 100%; height: auto; max-height: 340px; object-fit: cover; border-radius: 22px; display: block; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(10px); } to { opacity: 1; transform: none; } }
 .hero .txt > * { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
@@ -232,7 +233,7 @@ dialog::backdrop { background: rgba(20,17,15,.4); -webkit-backdrop-filter: blur(
 .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -6px); transition: opacity .2s ease, transform .25s ease, visibility 0s; }
 dialog .toast { position: absolute; }
 
-@media (max-width: 980px) { .hero { grid-template-columns: 1fr; padding: 22px 22px 8px; min-height: 0; border-radius: 48px 16px 48px 16px; } .hero .art { order: -1; } .hero .art svg { max-height: 220px; } .fwrap { margin-top: 14px; } }
+@media (max-width: 980px) { .hero { grid-template-columns: 1fr; padding: 22px 22px 8px; min-height: 0; border-radius: 48px 16px 48px 16px; } .hero .art { order: -1; } .hero .art svg { max-height: 220px; } .hero .art img { max-height: 240px; border-radius: 16px; } .fwrap { margin-top: 14px; } }
 @media (max-width: 760px) { .pic i { display: none; } .hero { margin-top: 12px; } .hero .txt { padding-bottom: 14px; } .hero h1 { font-size: 2.4rem; } .toast { bottom: 14px; } }
 @media (prefers-reduced-motion: reduce) {
   .hero .txt > *, .hero .art, #cart[open], #cart[open]::backdrop, #cart.out, .badge.bump { animation: none !important; }
