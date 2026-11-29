@@ -30,7 +30,7 @@ class AiLearn {
       $res = Http::withHeaders(['x-api-key'=>$key, 'anthropic-version'=>'2023-06-01'])->timeout(120)->post('https://api.anthropic.com/v1/messages', ['model'=>'claude-sonnet-5-5', 'max_tokens'=>4000, 'system'=>$sys, 'messages'=>[['role'=>'user', 'content'=>"EXISTING LIST:\n".($old ?: '(empty)')."\n\nCUSTOMER MESSAGES (last ".$days." days):\n".implode("\n", $lines)]]]);
       if (!$res->ok()) return ['ok'=>false, 'why'=>'AI '.$res->status().' '.mb_substr((string)($res->json('error.message') ?? ''), 0, 120)];
       $t = trim(collect($res->json('content') ?? [])->where('type', 'text')->pluck('text')->implode("\n"));
-      $keep = []; foreach (preg_split('/\R/u', $t) as $l) { $l = trim($l); if ($l === '' || !preg_match('/^(প্রশ্ন|শব্দ):/u', $l)) continue; if (preg_match('/\d{5,}|https?:|৳|টাকা\s*\d|\d+\s*%/u', $l)) continue; $keep[] = mb_substr($l, 0, 200); }
+      $keep = []; foreach (preg_split('/\R/u', $t) as $l) { $l = trim($l); if ($l === '' || !preg_match('/^(প্রশ্ন|শব্দ):/u', $l)) continue; if (preg_match('/\d{5,}|https?:|@|৳|টাকা\s*\d|\d+\s*%/u', $l)) continue; $keep[] = mb_substr($l, 0, 200); }
       $keep = array_slice(array_values(array_unique($keep)), 0, 80);
       if (count($keep) < 5) return ['ok'=>false, 'why'=>'result too short'];
       Sms::setSecret('ai_kb_learned', implode("\n", $keep));
