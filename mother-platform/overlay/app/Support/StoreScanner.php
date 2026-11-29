@@ -87,8 +87,8 @@ class StoreScanner {
     @unlink(self::qfile($s->id));
   }
   private static function qfile(int $id): string { return storage_path('app/scan-'.$id.'.json'); }
-  /** One bounded step (~18s). Returns the store row after the step. */
-  public static function step(int $id): object {
+  /** One bounded step (~18s). Returns the store row after the step, or null if the store no longer exists or is not running. */
+  public static function step(int $id): ?object {
     $s = DB::table('stores')->find($id); if (!$s || $s->scan_status !== 'running') return $s;
     $st = json_decode($s->scan_state ?: '{}', true) ?: []; $deadline = microtime(true) + 18; $c = ['total'=>$s->scan_total,'imp'=>$s->scan_imported,'pub'=>$s->scan_published,'fail'=>$s->scan_failed]; $note = $s->scan_note; $done = false; $platform = $s->platform; $pct = $s->scan_percent;
     try {
