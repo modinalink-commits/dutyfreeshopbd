@@ -1,4 +1,4 @@
-<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <title>{{ $title }}</title>
 @if(!empty($desc))
 <meta name="description" content="{{ $desc }}">
@@ -177,4 +177,4 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 @media(max-width:359px){body .gr,body .fs .gr{gap:8px}body .pc .nm{font-size:12px}body .pc .pr,body .pc .pr b{font-size:14px}body .pc .on,body .pc .on i{font-size:11.5px}}
 </style>
 @includeIf('store.theme_foot'){{-- sales-channel theme hook: only exists inside resources/channels/<slug>/views, no-op on the main site --}}
-@include('btn_system')@include('popup_close')@include('phone_js')<script>document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!t.dataset.fb&&t.getAttribute('src')!=='/product-placeholder'){t.dataset.fb='1';t.removeAttribute('srcset');t.src='/product-placeholder'}},true)</script></body></html>
+@include('btn_system')@include('popup_close')@include('phone_js')<script>document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!t.dataset.fb&&t.getAttribute('src')!=='/product-placeholder'){t.dataset.fb='1';t.removeAttribute('srcset');t.src='/product-placeholder'}},true)</script><script>(function(){var t;addEventListener('orientationchange',function(){clearTimeout(t);t=setTimeout(function(){var m=document.getElementById('dfmc'),o=document.getElementById('dfmcO');if(m&&m.classList.contains('on')){m.classList.remove('on');if(o)o.classList.remove('on');m.setAttribute('aria-hidden','true');document.documentElement.style.overflow=''}},200)})})()</script></body></html>
