@@ -142,7 +142,10 @@ class DeployHealth
   public static function active(): array {
     if (!self::has()) return [];
     $rank = ['critical' => 0, 'high' => 1, 'warning' => 2, 'info' => 3];
-    $rows = DB::table('deploy_issues')->whereIn('status', ['open', 'investigating'])->orderByDesc('id')->limit(40)->get()->map(fn($r) => self::shape($r))->all();
+    $q = DB::table('deploy_issues')->whereIn('status', ['open', 'investigating']);
+    // Owner 29 Nov 2026: an account whose chat alerts are switched off (setting chat_notify_off) does not see the chat late-reply lines here; the representative still gets their own warning (screen + My Day).
+    try { $u = auth()->user(); if ($u && !\App\Support\Chat::notifyUser($u)) $q->where('fingerprint', 'not like', 'chat.late.%'); } catch (\Throwable $e) {}
+    $rows = $q->orderByDesc('id')->limit(40)->get()->map(fn($r) => self::shape($r))->all();
     usort($rows, fn($a, $b) => [$rank[$a['severity']] ?? 9, -$a['id']] <=> [$rank[$b['severity']] ?? 9, -$b['id']]); return $rows;
   }
   public static function history(int $limit = 80): array {
