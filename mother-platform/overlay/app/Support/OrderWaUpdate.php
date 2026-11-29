@@ -98,15 +98,16 @@ class OrderWaUpdate {
   }
 
   /** The customer tapped a button on the confirm request. Recorded on the order for staff and the approval check; the order is never approved or cancelled from here. */
-  public static function onButton(string $payload, string $from): void {
+  public static function onButton(string $payload, string $from): ?array {
     try {
-      if (!preg_match('/^ocf:(\d+):(y|n)$/', $payload, $m)) return;
-      $o = DB::table('orders')->find((int)$m[1]); if (!$o || WhatsApp::norm((string)$o->phone) !== WhatsApp::norm($from)) return; // only the order's own number counts
-      $yes = $m[2] === 'y';
-      if (!Cache::add('ocf.' . $o->id . '.' . $m[2], 1, 86400)) return;
+      if (!preg_match('/^ocf:(\d+):(y|n)$/', $payload, $m)) return null;
+      $o = DB::table('orders')->find((int)$m[1]); if (!$o || WhatsApp::norm((string)$o->phone) !== WhatsApp::norm($from)) return null; // only the order's own number counts
+      $yes = $m[2] === 'y'; $ans = ['order' => (int)$o->id, 'yes' => $yes];
+      if (!Cache::add('ocf.' . $o->id . '.' . $m[2], 1, 86400)) return $ans; // already recorded once: the chat step still runs, the record is never doubled
       OrderActivity::log((int)$o->id, $yes ? 'customer_wa_confirmed' : 'customer_wa_cancel_request', null, null, $yes ? 'কাস্টমার WhatsApp-এ বাটন চেপে অর্ডার নিশ্চিত করেছে' : 'কাস্টমার WhatsApp-এ বাটন চেপে অর্ডার বাতিল করতে চেয়েছে · স্টাফের সিদ্ধান্ত দরকার');
       try { DB::table('order_whatsapp_confirmations')->where('order_id', $o->id)->where('confirmation_type', 'ORDER_CONFIRM_REQ')->update(['resend_reason' => $yes ? 'CUSTOMER CONFIRMED' : 'CUSTOMER WANTS CANCEL', 'updated_at' => now()]); } catch (\Throwable $e) {}
-    } catch (\Throwable $e) { report($e); }
+      return $ans;
+    } catch (\Throwable $e) { report($e); return null; }
   }
   public static function submitTemplate(string $st): array {
     if (!isset(self::STAGES[$st])) return [false, 'Unknown stage'];

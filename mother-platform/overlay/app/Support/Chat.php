@@ -85,7 +85,9 @@ class Chat {
     self::reportCheck((int)$t->id, (string)$body);
     $fresh = DB::table('chat_threads')->find($t->id);
     if (ChatOwner::ready()) { ChatOwner::onCustomerMessage($t, $fresh); $fresh = DB::table('chat_threads')->find($t->id); } // reopened chat starts without an owner; a chat the AI will not answer goes to a representative
-    try { ChatRules::onCustomer($fresh, (string)$body); $fresh = DB::table('chat_threads')->find($t->id); } catch (\Throwable $e) { report($e); } // hand-off words (agent / refund / cancel / payment / wrong product)
+    // the customer confirmed the order (Yes button, or plainly written) and it was recorded on the matching order: the chat is closed here, no hand-off, no "please wait" line
+    $cfClosed = false; try { $cfClosed = OrderConfirmReply::onCustomer($fresh, (string)$body); if ($cfClosed) { $fresh = DB::table('chat_threads')->find($t->id); \Illuminate\Support\Facades\Cache::put('ai.skip.'.$t->id, (int)DB::table('chat_messages')->where('thread_id', $t->id)->where('dir', 'in')->max('id'), 600); } } catch (\Throwable $e) { report($e); }
+    if (!$cfClosed) { try { ChatRules::onCustomer($fresh, (string)$body); $fresh = DB::table('chat_threads')->find($t->id); } catch (\Throwable $e) { report($e); } } // hand-off words (agent / refund / cancel / payment / wrong product)
     AiMemory::onCustomer($fresh, $body, $att);
     return $fresh;
   }
@@ -309,6 +311,13 @@ class Chat {
         ->orWhereRaw("exists (select 1 from chat_messages m where m.thread_id = chat_threads.id and m.dir = 'in' and m.attachment_type = 'audio' and m.id > coalesce((select max(o.id) from chat_messages o where o.thread_id = chat_threads.id and o.dir = 'out' and o.status <> 'failed' and coalesce(o.user_name, '') not like '%(auto)%'), 0))");
     });
   }
+  /** Owner 29 Nov 2026: new-message alerts (card, sound, browser notification, late-reply notices) go only to the staff who work the Messages inbox. The owner account (role super) can open the inbox but gets no chat alerts;
+   *  any other account can be switched off by listing its id in the setting chat_notify_off (comma separated). The unread count and the inbox itself are not affected. */
+  public static function notifyUser($u): bool {
+    if (!$u) return false;
+    if ((string)($u->role ?? '') === 'super') return false;
+    try { $off = array_filter(array_map('trim', explode(',', (string)Sms::secret('chat_notify_off')))); return !in_array((string)$u->id, $off, true); } catch (\Throwable $e) { return true; }
+  }
   /** Set only by staleTick around one aiReply call: lets the AI answer inside staff hours after the wait limit. */
   public static bool $force = false;
   /** Worker tick (owner rule 14 Nov 2026): no customer is left without an answer. When a customer has waited longer than the limit (Chat Settings, default 30 min) with no reply:
@@ -403,7 +412,7 @@ class Chat {
     try {
       $cust = trim((string)($t->name ?: $t->phone ?: 'A customer'));
       // owner rule (14 Nov 2026): the warning goes to every staff member and manager, not only to the agent it was with; only that agent's row counts as their own late reply
-      $to = DB::table('users')->where('active', true)->whereNotIn('role', ['super', 'admin'])->get(['id', 'name']);
+      $to = DB::table('users')->where('active', true)->whereNotIn('role', ['super', 'admin'])->get(['id', 'name', 'role'])->filter(fn($u) => self::notifyUser($u));
       foreach ($to as $usr) DB::table('chat_wait_notices')->insert(['thread_id'=>$tid, 'user_id'=>$usr->id, 'user_name'=>$usr->name, 'customer'=>mb_substr($cust, 0, 160), 'wait_min'=>$min, 'assigned'=>$blame && (int)$usr->id === $blame, 'created_at'=>now(), 'updated_at'=>now()]);
     } catch (\Throwable $e) {}
     try { if ($what) DB::table('chat_notes')->insert(['thread_id'=>$tid, 'user_id'=>null, 'user_name'=>'Automation', 'body'=>implode(' ', $what), 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
@@ -663,6 +672,7 @@ class Chat {
     $lock = null;
     try {
       if (!AiChat::chatOn()) return;
+      if ((int)\Illuminate\Support\Facades\Cache::get('ai.skip.'.$tid, 0) === (int)DB::table('chat_messages')->where('thread_id', $tid)->where('dir', 'in')->max('id') && \Illuminate\Support\Facades\Cache::has('ai.skip.'.$tid)) return; // that message was a recorded order confirmation: nothing to answer
       if (DB::table('chat_threads')->where('id', $tid)->value('channel') === 'sms') return; // SMS inbox: people answer; no automatic replies (each SMS costs money)
       if (!self::$force && !AiSchedule::activeNow() && !self::aiTakeover($tid)) return; // outside the owner's AI hours staff answer, unless the AI took this chat over after the staff wait limit (staleTick)
       $t = DB::table('chat_threads')->find($tid);

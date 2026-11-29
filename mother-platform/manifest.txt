@@ -2017,3 +2017,4 @@ resources/channels/duty-free-dubai/views/store/home.blade.php
 resources/channels/duty-free-dubai/views/store/product.blade.php
 resources/channels/duty-free-dubai/views/store/search.blade.php
 database/migrations/2026_11_28_230000_chat_inbox_v3.php
+app/Support/OrderConfirmReply.php

@@ -173,7 +173,7 @@ class ChatOwner {
         $own = (int)$t->assigned_to; $wait = (int)\Carbon\Carbon::parse($t->awaiting_since)->diffInMinutes(now()); $cust = trim((string)($t->name ?: $t->phone ?: 'A customer'));
         self::log((int)$t->id, 'absent_alert', $own, null, null, 'System', $cust.' has waited '.$wait.' minutes for '.self::name($own).'. Supervisors were told.');
         self::lateOpen($t, $own, $cust, $wait, $min);
-        foreach ($sups as $s) { if ((int)$s->id === $own) continue;
+        foreach ($sups as $s) { if ((int)$s->id === $own || !Chat::notifyUser($s)) continue;
           try { DB::table('chat_wait_notices')->insert(['thread_id'=>$t->id, 'user_id'=>$s->id, 'user_name'=>$s->name, 'customer'=>mb_substr($cust.' (owner: '.self::name($own).')', 0, 160), 'wait_min'=>$wait, 'assigned'=>false, 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {} }
       }
       self::health($min);

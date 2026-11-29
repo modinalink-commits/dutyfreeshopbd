@@ -93,7 +93,7 @@ class ChatController extends Controller {
 
   /** Light poll used on every admin page: unread total plus threads with new incoming messages since the last id. */
   public function poll(Request $r) {
-    $max = (int)DB::table('chat_messages')->max('id'); $out = ['last_id'=>$max, 'unread'=>Chat::unreadTotal(), 'items'=>[], 'build'=>substr(md5((string)@filemtime(resource_path('views/chat_widget.blade.php')).(string)@filemtime(resource_path('views/chat_inbox.blade.php')).(string)@filemtime(resource_path('views/layout.blade.php'))), 0, 8)];
+    $max = (int)DB::table('chat_messages')->max('id'); $out = ['last_id'=>$max, 'unread'=>Chat::unreadTotal(), 'notify'=>Chat::notifyUser(auth()->user()), 'items'=>[], 'build'=>substr(md5((string)@filemtime(resource_path('views/chat_widget.blade.php')).(string)@filemtime(resource_path('views/chat_inbox.blade.php')).(string)@filemtime(resource_path('views/layout.blade.php'))), 0, 8)];
     if ($r->has('since')) {
       $since = (int)$r->query('since');
       $ids = DB::table('chat_messages')->where('id', '>', $since)->where('dir', 'in')->orderBy('id')->get(['thread_id', 'body', 'attachment_url', 'attachment_type', 'created_at'])->groupBy('thread_id');
@@ -381,6 +381,14 @@ class ChatController extends Controller {
     $h = max(1, min(168, (int)$r->input('hours', 3)));
     [$n, $kept] = $r->input('mode') === 'notify' ? Chat::closeNotifyOnly($r->boolean('dry'), auth()->user()->name ?? 'staff') : Chat::closeAnswered($h, $r->boolean('dry'), auth()->user()->name ?? 'staff');
     return response()->json(['ok'=>true, 'dry'=>$r->boolean('dry'), 'closed'=>$n, 'kept_open'=>$kept, 'hours'=>$h, 'unread'=>Chat::unreadTotal()]);
+  }
+  /** Supervisor only: audit old open WhatsApp chats where the customer plainly wrote an order confirmation. dry=1 (default) only reports; apply=1 records the confirmation on the matching order and closes the chat. Sends nothing. */
+  public function confirmAudit(Request $r) {
+    abort_unless(\App\Support\ChatOwner::supervisor(auth()->user()), 403);
+    $apply = $r->boolean('apply') && !$r->boolean('dry', false);
+    $res = \App\Support\OrderConfirmReply::audit($apply);
+    try { DB::table('audit_logs')->insert(['user_id'=>auth()->id(), 'user_name'=>auth()->user()->name ?? '', 'action'=>'chat.confirm_audit', 'subject'=>'Order-confirmation audit '.($apply ? 'APPLIED' : 'dry run').': checked '.$res['checked'].', closed '.$res['closed'].', would close '.$res['would_close'].', kept open '.count($res['kept_open']), 'ip'=>$r->ip(), 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
+    return response()->json(['ok'=>true, 'applied'=>$apply] + $res);
   }
   /** Report mark: staff can file a conversation under Report by hand, or mark the customer's report as solved. */
   public function report(Request $r, $id) {
@@ -861,7 +869,7 @@ class ChatController extends Controller {
               if ($type === 'interactive' && !empty($m['interactive']['button_reply']['title'])) $body = (string)$m['interactive']['button_reply']['title']; // a pressed reply button shows as its label
               if ($type === 'interactive' && ($m['interactive']['type'] ?? '') === 'call_permission_reply') $body = (($m['interactive']['call_permission_reply']['response'] ?? '') === 'accept') ? '✓ WhatsApp কল করার অনুমতি দিয়েছেন (call allowed)' : '✗ WhatsApp কল করার অনুমতি দেননি (call not allowed)'; // answer to our call-permission request
               $att = null; $meta = [];
-              if ($type === 'button' && !empty($m['button']['payload'])) \App\Support\OrderWaUpdate::onButton((string)$m['button']['payload'], $from);
+              \App\Support\OrderConfirmReply::$btn = null; if ($type === 'button' && !empty($m['button']['payload'])) \App\Support\OrderConfirmReply::$btn = \App\Support\OrderWaUpdate::onButton((string)$m['button']['payload'], $from);
               if (in_array($type, ['image', 'sticker', 'document', 'audio', 'video'], true) && !empty($m[$type]['id']) && !DB::table('chat_messages')->where('ext_id', $m['id'] ?? '-')->exists()) {
                 $got = Chat::waMedia((string)$m[$type]['id'], $wtok);
                 if ($got) { $att = $got[0]; $meta['att_type'] = $got[1]; $cap = trim((string)($m[$type]['caption'] ?? '')); $body = $cap !== '' ? $cap : ['image'=>'', 'sticker'=>'', 'document'=>(string)($m[$type]['filename'] ?? ''), 'audio'=>'', 'video'=>''][$type]; }

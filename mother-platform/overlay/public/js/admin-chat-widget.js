@@ -285,7 +285,8 @@ function tick(){if(busy)return;busy=true;var t0=Date.now();api('/admin/chat/poll
       if(document.hidden&&Date.now()-vis<6000)claim=false;
       else if(+pv[0]>=j.last_id&&Date.now()-(+pv[1])<20000&&pv[2]!==M._tid)claim=false;
       if(claim)localStorage.setItem('mchat_ann',j.last_id+'|'+Date.now()+'|'+M._tid)}catch(e){}
-    j.items.forEach(function(it){if(M.current===it.id&&!document.hidden){return}any=true;showCard(it);if(claim){if(M.wantsSound(it))snd=true;
+    if(j.notify===false){claim=false} /* chat alerts are off for this account (owner rule 29 Nov 2026): the inbox still refreshes below */
+    j.items.forEach(function(it){if(j.notify===false)return;if(M.current===it.id&&!document.hidden){return}any=true;showCard(it);if(claim){if(M.wantsSound(it))snd=true;
       try{if(document.hidden&&window.Notification&&Notification.permission==='granted'&&M.smode!=='off'){var nt=new Notification(it.channel_name+' — '+it.name,{body:(it.preview||'').slice(0,120),tag:'mc'+it.id});nt.onclick=function(){window.focus();M.open(it.id);nt.close()}}}catch(e){}}});
     if(any&&claim&&snd)beep();if(M.onNew)M.onNew(j.items)}
   }).catch(function(){busy=false;pdelay=12000})}
