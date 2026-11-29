@@ -1,9 +1,9 @@
 @verbatim
 <style>
-#dfmcO{position:fixed;inset:0;background:rgba(11,18,32,.45);z-index:9990;opacity:0;pointer-events:none;transition:opacity .22s}
-#dfmcO.on{opacity:1;pointer-events:auto}
-#dfmc{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:100vw;background:#fff;z-index:9991;display:flex;flex-direction:column;transform:translateX(104%);transition:transform .25s ease;box-shadow:-10px 0 30px rgba(11,18,32,.18);font-family:inherit}
-#dfmc.on{transform:none}
+#dfmcO{position:fixed;inset:0;background:rgba(11,18,32,.45);z-index:9990;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
+#dfmcO.on{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .22s}
+#dfmc{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:100vw;background:#fff;z-index:9991;display:flex;flex-direction:column;transform:translateX(104%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s;box-shadow:-10px 0 30px rgba(11,18,32,.18);font-family:inherit}
+#dfmc.on{transform:none;visibility:visible;transition:transform .25s ease}
 #dfmc .h{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #E5E7EB}#dfmc .h b{font-size:17px;color:#0C161F;flex:1}#dfmc .h b span{color:#F95505}
 #dfmc .x{border:0;background:#F3F4F6;width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1;color:#0C161F}
 #dfmc .bd{flex:1;overflow:auto;padding:10px 14px;background:#FAFAFA}
