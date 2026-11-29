@@ -71,6 +71,11 @@ class Chat {
       DB::table('chat_threads')->where('id', $t->id)->update(['phone'=>$pm[1], 'customer_id'=>$c2->id ?? $t->customer_id, 'updated_at'=>now()]);
       $t->phone = $pm[1];
     }
+    // Lead details (owner 30 Nov 2026): a chat that has a mobile number but no customer yet is linked as soon as a customer with that number exists; an e-mail written in the chat is kept.
+    try {
+      if ($t->phone && empty($t->customer_id) && ($c3 = DB::table('customers')->where('phone', $t->phone)->orderBy('id')->value('id'))) { DB::table('chat_threads')->where('id', $t->id)->update(['customer_id'=>$c3]); $t->customer_id = $c3; }
+      if ($body !== '' && property_exists($t, 'email') && empty($t->email) && preg_match('/[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/', $body, $em) && filter_var($em[0], FILTER_VALIDATE_EMAIL)) { DB::table('chat_threads')->where('id', $t->id)->update(['email'=>mb_strtolower(mb_substr($em[0], 0, 160))]); $t->email = mb_strtolower($em[0]); }
+    } catch (\Throwable $e) {}
     // ext_id is unique: when the platform delivers the same event twice at the same moment, only the first insert succeeds and the second is dropped here (no second answer).
     $ins = DB::table('chat_messages')->insertOrIgnore(['thread_id'=>$t->id, 'dir'=>'in', 'kind'=>$att ? 'file' : 'text', 'body'=>mb_substr($body, 0, 4000), 'attachment_url'=>$att,
       'attachment_type'=>$att ? ($meta['att_type'] ?? 'image') : null, 'ext_id'=>$mid, 'created_at'=>now(), 'updated_at'=>now()]);
