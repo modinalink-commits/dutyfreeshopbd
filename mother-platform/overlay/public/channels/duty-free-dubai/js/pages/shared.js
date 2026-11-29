@@ -34,9 +34,31 @@
     var id = Number(b.getAttribute('data-add')), q = Number(b.getAttribute('data-qty') || 1), p = D.byId(id);
     if (D.cart.add(id, q)) {
       D.toast(p.name + ' · Added');
-      if (b.classList.contains('ic')) { b.innerHTML = D.tickIcon; clearTimeout(b._t); b._t = setTimeout(function () { b.innerHTML = D.cartIcon; }, 1600); }
+      if (b.classList.contains('ic')) { b.innerHTML = D.tickIcon; b.classList.add('done'); clearTimeout(b._t); b._t = setTimeout(function () { b.innerHTML = D.cartIcon; b.classList.remove('done'); }, 1600); }
+      D.cartPulse();
     }
   });
+  /* Motion (owner 29 Nov 2026): header cart pulse on add, and a one-time soft fade-in for cards as they scroll into view.
+     Cards stay fully visible when Reduce Motion is on, or when the browser has no IntersectionObserver. */
+  D.cartPulse = function () { var c = document.getElementById('open-cart'); if (!c) return; c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); };
+  (function () {
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var app = document.getElementById('app');
+    if (calm || !app || !('IntersectionObserver' in window) || !('MutationObserver' in window)) return;
+    var io = new IntersectionObserver(function (en) {
+      var k = 0;
+      en.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var c = e.target; io.unobserve(c);
+        c.style.animationDelay = Math.min(k++, 5) * 60 + 'ms';
+        c.classList.add('rv-in'); c.classList.remove('rv');
+        c.addEventListener('animationend', function () { c.classList.remove('rv-in'); c.style.animationDelay = ''; }, { once: true });
+      });
+    }, { threshold: 0.08 });
+    function scan() { app.querySelectorAll('.card:not([data-rv])').forEach(function (c) { c.setAttribute('data-rv', '1'); c.classList.add('rv'); io.observe(c); }); }
+    new MutationObserver(scan).observe(app, { childList: true, subtree: true });
+    scan();
+  })();
   D.crumbs = function (items) {
     return '<nav class="crumbs" aria-label="Breadcrumb">' + items.map(function (it, i) {
       return it.href ? '<a href="' + it.href + '">' + esc(it.label) + '</a><span aria-hidden="true">›</span>' : '<span aria-current="page">' + esc(it.label) + '</span>';
