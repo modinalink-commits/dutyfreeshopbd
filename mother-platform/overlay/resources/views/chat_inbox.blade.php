@@ -378,13 +378,23 @@ main{padding-top:6px!important;padding-bottom:6px!important}
 #chCalls .ci{padding:9px 0;border-bottom:1px solid #F3F4F6;font-size:13px;line-height:1.4}
 #chCalls .ci .t{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 #chCalls .ci small{color:#6B7280}#chCalls .nt{padding:10px 0;font-size:12px;color:#6B7280}
+/* compact list: wider column, one tight row per conversation (fewer lines, more chats on screen) */
+@media(min-width:901px){.mbx{grid-template-columns:clamp(300px,25vw,390px) minmax(0,1fr)!important}}
+.mbx .stk{display:flex;align-items:center;gap:6px;padding:8px 8px 4px}.mbx .stk .tp{margin:0;padding:0}.mbx .stk .sq{flex:1;min-width:0;padding:0!important}
+#iball{height:34px;padding:0 12px}
+.mbx .lt{padding:0 0 10px}.mbx .th{grid-template-columns:30px 1fr;gap:0 8px;padding:6px 10px;margin:0;border-radius:0;border-width:0 0 1px 0;border-color:#EEF0F3}
+.mbx .av,.mbx .av .mcav{width:30px;height:30px}.mbx .av .mcav{font-size:12px}
+.mbx .th .l3{display:none}
+.mbx .th .l4{margin-top:2px;flex-wrap:nowrap;overflow:hidden;gap:4px}.mbx .th .l4>*{flex:none}
+.mbx .th .l4 .bg.open,.mbx .th .l4 .bg.new,.mbx .th .l4 .bg.resolved,.mbx .th .l4 .bg.waiting,.mbx .th .l4 .bg.human,.mbx .th .l4 .bg.ai,.mbx .th .l4 .st2.aw,.mbx .th .l4 .st2.old{display:none}
+.mbx .th .nm{font-size:12.5px}.mbx .th .lm{font-size:11.5px;margin-top:0}
 </style>
 <div id="ibtop" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"><div style="flex:1"><h1 style="margin:0">Messages <span id="ibu"></span></h1><span style="font-size:12px;color:#6B7280">Facebook, Instagram, WhatsApp and Website Chat in one inbox.</span></div><div id="ibsh" hidden></div><div class="ibtl" id="ibtl"><button type="button" id="ibup" title="Fetch the latest messages. This never marks anything as seen.">↻ Update</button><button type="button" id="ibm">🔔 Sound on</button></div><div class="ibvw" id="ibvw" role="tablist"><button type="button" data-v="board">Message Dashboard</button><button type="button" data-v="inbox">Inbox</button></div>
 </div>
 <div class="ibsum" id="ibsum" hidden style="display:none"></div>
 <div class="fbar" id="ibfb"><div class="fr" id="ibf1"></div><div class="fr" id="ibf2"></div></div>
 <button type="button" id="ibback">← All conversations</button>
-<div class="mbx" id="ibx"><div class="ls"><div class="stk"><div class="tp"><button type="button" id="iball">← All conversations</button></div><div class="sq" style="padding-top:9px"><input id="ibq" type="search" placeholder="Search name, mobile, invoice (Ctrl K)"></div></div><div class="lt" id="ibl" data-keep></div></div>
+<div class="mbx" id="ibx"><div class="ls"><div class="stk"><div class="tp"><button type="button" id="iball" title="All conversations">All</button></div><div class="sq" style="padding-top:9px"><input id="ibq" type="search" placeholder="Search name, mobile, invoice (Ctrl K)"></div></div><div class="lt" id="ibl" data-keep></div></div>
 <div class="cv" id="ibc" data-keep><div class="emp" style="margin:auto">Select a conversation to read and reply.<br>New messages appear here and as a popup anywhere in the dashboard.</div></div></div>
 <div class="kbd" id="ibk" hidden></div>
 @endsection
