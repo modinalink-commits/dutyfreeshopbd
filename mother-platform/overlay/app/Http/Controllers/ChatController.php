@@ -390,6 +390,18 @@ class ChatController extends Controller {
     try { DB::table('audit_logs')->insert(['user_id'=>auth()->id(), 'user_name'=>auth()->user()->name ?? '', 'action'=>'chat.confirm_audit', 'subject'=>'Order-confirmation audit '.($apply ? 'APPLIED' : 'dry run').': checked '.$res['checked'].', closed '.$res['closed'].', would close '.$res['would_close'].', kept open '.count($res['kept_open']), 'ip'=>$r->ip(), 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
     return response()->json(['ok'=>true, 'applied'=>$apply] + $res);
   }
+  /** Own chat alerts on/off (setting chat_notify_off holds the ids that get no chat alerts). Changes only the signed-in account; inbox and unread count are untouched. GET shows state, POST off=1|0 sets it. */
+  public function notifySelf(Request $r) {
+    $u = auth()->user(); abort_unless($u, 403); $id = (string)$u->id;
+    $off = array_values(array_filter(array_map('trim', explode(',', (string)\App\Support\Sms::secret('chat_notify_off')))));
+    if ($r->isMethod('post')) {
+      $want = $r->boolean('off'); $has = in_array($id, $off, true);
+      if ($want && !$has) $off[] = $id; if (!$want && $has) $off = array_values(array_diff($off, [$id]));
+      \App\Support\Sms::setSecret('chat_notify_off', implode(',', $off));
+      try { DB::table('audit_logs')->insert(['user_id'=>$u->id, 'user_name'=>$u->name ?? '', 'action'=>'chat.notify_self', 'subject'=>'Own chat alerts '.($want ? 'switched off' : 'switched on'), 'ip'=>$r->ip(), 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
+    }
+    return response()->json(['ok'=>true, 'user'=>$u->name ?? '', 'alerts_off'=>in_array($id, array_filter(array_map('trim', explode(',', (string)\App\Support\Sms::secret('chat_notify_off')))), true), 'notify'=>\App\Support\Chat::notifyUser($u)]);
+  }
   /** Report mark: staff can file a conversation under Report by hand, or mark the customer's report as solved. */
   public function report(Request $r, $id) {
     $t = DB::table('chat_threads')->find($id); abort_unless($t, 404); $on = (bool)$r->input('on');

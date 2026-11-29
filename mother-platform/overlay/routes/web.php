@@ -212,6 +212,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::get('/chat/thread/{id}/owner-history', [\App\Http\Controllers\ChatController::class,'ownerHistory'])->whereNumber('id');
   Route::post('/chat/thread/{id}/status', [\App\Http\Controllers\ChatController::class,'status']);
   Route::post('/chat/confirm-audit', [\App\Http\Controllers\ChatController::class,'confirmAudit'])->middleware('throttle:6,1');
+  Route::match(['get','post'], '/chat/notify-self', [\App\Http\Controllers\ChatController::class,'notifySelf'])->middleware('throttle:12,1');
   Route::post('/chat/close-answered', [\App\Http\Controllers\ChatController::class,'closeAnswered'])->middleware('throttle:6,1');
   Route::get('/chat/thread/{id}/follow-history', [\App\Http\Controllers\ChatController::class,'followHistory'])->whereNumber('id')->middleware('throttle:120,1');
   Route::post('/chat/thread/{id}/follow-up', [\App\Http\Controllers\ChatController::class,'followUp'])->whereNumber('id')->middleware('throttle:60,1');

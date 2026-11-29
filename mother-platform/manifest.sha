@@ -1,5 +1,5 @@
 fe43f8b6cb422cca81ee18b74d3972f77e7852de database/migrations/2026_10_31_000001_mother_core.php
-b4ccc1b159be8480c94bc57f8b5e63064463c398 routes/web.php
+e2697a2547210fa6b93660cd93ff2372e68be478 routes/web.php
 46ac6330ace84450b442d0d57c5c06f20c41f945 app/Models/Mother.php
 0bc60d7d9c855d84bfb4210c207b3492bf52f588 app/Http/Controllers/AdminController.php
 242316b2ef0a0967e6815e39fcbc7377349fdc17 app/Console/Commands/MotherInstall.php
@@ -141,7 +141,7 @@ ff00b6cb7451f5e524b79d3d58332005a904362e app/Support/Analytics.php
 49ca64028c6e108067d856b32f01cb63c9bb398e resources/views/analytics_print.blade.php
 3a07f77e30bfb27532a52db7cf08664a15263301 database/migrations/2026_10_31_000022_chat_inbox.php
 7119965da78de424d5d80f2aecd3a9d6cddc8eec app/Support/Chat.php
-55a2a7024da2e88a641df536f4172d489eb8b755 app/Http/Controllers/ChatController.php
+b689db8158d5ec2d07bee372ac13f73c7656fb5b app/Http/Controllers/ChatController.php
 1bf9593569b63ce818ecc838bd8933c3f702ee3c resources/views/chat_widget.blade.php
 128791b4a607486c2984c28c0734c395d5120933 resources/views/chat_inbox.blade.php
 db419b5f88161e8b0a055b17c4c6898e87068729 resources/views/chat_settings.blade.php
