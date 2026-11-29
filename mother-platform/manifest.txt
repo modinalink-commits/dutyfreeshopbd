@@ -881,6 +881,8 @@ resources/ai/kb_default.txt
 resources/ai/kb_faq.txt
 resources/ai/kb_lang.txt
 resources/ai/kb_master_2026_11_30.txt
+resources/ai/learned_owner_a_2026_11_30.txt
+resources/ai/learned_owner_b_2026_11_30.txt
 database/migrations/2026_11_07_009000_chat_salam_quick_reply.php
 database/migrations/2026_11_08_000100_chat_wa_numbers.php
 app/Http/Controllers/StaffApiController.php
@@ -2023,4 +2025,5 @@ resources/channels/duty-free-dubai/views/store/product.blade.php
 resources/channels/duty-free-dubai/views/store/search.blade.php
 database/migrations/2026_11_28_230000_chat_inbox_v3.php
 database/migrations/2026_11_30_060000_ai_kb_master.php
+database/migrations/2026_11_30_070000_ai_learned_owner.php
 app/Support/OrderConfirmReply.php
