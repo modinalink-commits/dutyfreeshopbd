@@ -1987,9 +1987,11 @@ b5876d64ea1c631a7e87acce8f225930266fbc0b public/channels/duty-free-dubai/css/the
 d012efbbfe11dd9255dab51a51bb58e3085317c8 public/channels/duty-free-dubai/fonts/plus-jakarta-sans-latin-600-normal.woff2
 fc99a59b897425a09c5f8645143c430cefca025b public/channels/duty-free-dubai/fonts/plus-jakarta-sans-latin-700-normal.woff2
 9b74d53a7dca5c40d770c0007d12f240e0b145f1 public/channels/duty-free-dubai/fonts/plus-jakarta-sans-latin-800-normal.woff2
-b0696f5a59097bb794036fb7ec1dba55161888ac public/channels/duty-free-dubai/logo/apple-touch-icon.png
-ea591f5aa4df74406438c5445cf5c026b6adea54 public/channels/duty-free-dubai/logo/favicon-32x32.png
-659ebcbeac754d0d1ce1e6fda6ca948632f9a7c6 public/channels/duty-free-dubai/logo/favicon.ico
+acbe57e114e1d8750e5b5e9ef9445984a7244120 public/channels/duty-free-dubai/logo/apple-touch-icon.png
+dfb69a7128637ffbabef94f835dc3de40ebfe6d4 public/channels/duty-free-dubai/logo/favicon-32x32.png
+d3c2d5692ec0ecf208599cfeae233c15059c5e23 public/channels/duty-free-dubai/logo/favicon-16x16.png
+857bddacd9b9b8a2c2b324572d67d5c45c2d5980 public/channels/duty-free-dubai/logo/favicon-48x48.png
+67817013b600ec6d9d3b25bfdd01538427ee1457 public/channels/duty-free-dubai/logo/favicon.ico
 afcaccf89e6e59d54076a25f63c0cc3433f6f75d public/channels/duty-free-dubai/logo/favicon.svg
 4c180a186f5dcaf17117cecbd97210853c2d6875 public/channels/duty-free-dubai/logo/footer-light.svg
 29a4fd172dbcd132f0982a5e36d7ba10ea6a1cd4 public/channels/duty-free-dubai/logo/footer-light@1x.png
@@ -1997,9 +1999,9 @@ b33d5f58c4d00e71995f36ae6a3ad4c2a4bec599 public/channels/duty-free-dubai/logo/fo
 4c180a186f5dcaf17117cecbd97210853c2d6875 public/channels/duty-free-dubai/logo/header-light.svg
 f2ca28b52b26c6e169d1de710c53821aadc7b73d public/channels/duty-free-dubai/logo/header-light@1x.png
 218ba132a1494986838ce9df0c50298be9c6b3ef public/channels/duty-free-dubai/logo/header-light@2x.png
-171d4cf23f567951f3dda7748782e691ec217882 public/channels/duty-free-dubai/logo/pwa-192.png
-6997ca62ad56506f9013bd373808fd190a7315ff public/channels/duty-free-dubai/logo/pwa-512.png
-3569bf365d78a36d64cc447eba600f1da1c17eb6 resources/channels/duty-free-dubai/views/store/theme_foot.blade.php
+07ce1bcabb151a3ffabcc9f417be226aa7c33b78 public/channels/duty-free-dubai/logo/pwa-192.png
+05df4c7b8dec54883d17875321252777afd691c5 public/channels/duty-free-dubai/logo/pwa-512.png
+649d1420b466f8099d8b02ce5d9014bf1948bf92 resources/channels/duty-free-dubai/views/store/theme_foot.blade.php
 05ccbeb57f1d586e2801b793bc4daf95abdb17c5 database/migrations/2026_11_28_160000_dubai_channel_live_catalogue.php
 228638be5008522aa6b447141452662d283e78b9 public/channels/duty-free-dubai/css/base.css
 a373af060b1eaab106e4f1ded12fbe0fd07b053d public/channels/duty-free-dubai/css/flow.css
@@ -2013,7 +2015,7 @@ ba3caa4a8677f90d7256f6790d6190db722b6a62 public/channels/duty-free-dubai/js/page
 0e97ca0614c255e28604090aac68cae87d4a890b public/channels/duty-free-dubai/js/pages/shared.js
 ee2a4e7a072ae1dcf3fc0d4772547708185a8979 public/channels/duty-free-dubai/js/pages/store.js
 a7562fad9df3785b432e6886a8bf6a4fc9a8ef18 resources/channels/duty-free-dubai/views/store/category.blade.php
-d24c1ecdc753a9596b69415ea51dfabf60976919 resources/channels/duty-free-dubai/views/store/dfd_app.blade.php
+72d9313ff9fdadc8e6f760e352ab23051e0e7ddf resources/channels/duty-free-dubai/views/store/dfd_app.blade.php
 f876ab2d8fa2e0659b83251b02061eba086597e2 resources/channels/duty-free-dubai/views/store/home.blade.php
 868f4e8cee03fe5d48e1fa56129ce3ab58f5dc85 resources/channels/duty-free-dubai/views/store/product.blade.php
 4633a7fc0435853015b7d659c2c28adcdd62c5c9 resources/channels/duty-free-dubai/views/store/search.blade.php

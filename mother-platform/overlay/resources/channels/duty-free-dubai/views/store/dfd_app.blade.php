@@ -53,9 +53,10 @@
 @if(!empty($canon))<link rel="canonical" href="{{ $canon }}">@endif
 <meta name="robots" content="{{ $robots ?? (!empty($noindex) ? 'noindex,follow' : 'index,follow,max-image-preview:large') }}">
 <meta name="theme-color" content="#c9000b">
-<link rel="icon" href="{{ $A('logo/favicon.svg') }}" type="image/svg+xml">
 <link rel="icon" href="{{ $A('logo/favicon-32x32.png') }}" sizes="32x32" type="image/png">
-<link rel="icon" href="{{ $A('logo/favicon.ico') }}" sizes="any">
+<link rel="icon" href="{{ $A('logo/favicon-16x16.png') }}" sizes="16x16" type="image/png">
+<link rel="icon" href="{{ $A('logo/favicon-48x48.png') }}" sizes="48x48" type="image/png">
+<link rel="shortcut icon" href="{{ $A('logo/favicon.ico') }}">
 <link rel="apple-touch-icon" href="{{ $A('logo/apple-touch-icon.png') }}">
 <link rel="preload" href="/channels/duty-free-dubai/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ $A('css/base.css') }}">
