@@ -8,7 +8,32 @@ class AiLearn {
   public static function on(): bool { return Sms::secret('ai_learn_on') !== '0'; }
   public static function text(): string { return trim((string)Sms::secret('ai_kb_learned')); }
   /** Block added after the owner's KB. */
-  public static function block(): string { if (!self::on()) return ''; $t = self::text(); return $t === '' ? '' : "== ".self::MARK." ==\nএগুলো শুধু ভাষা ও প্রশ্নের ধরন বোঝার জন্য; দাম, স্টক, অফার সবসময় টুল/ক্যাটালগ থেকে নেবেন।\n".$t; }
+  /** Owner 30 Nov 2026: the keyword list has NO limit on size or count. Everything stays stored; every prompt carries only the first BLOCK_CHARS characters (newest first) and relevant() adds the lines that match the customer's current message, so a long list never makes the AI slower or dearer. */
+  const BLOCK_CHARS = 6000;
+  public static function lines(): array { return array_values(array_filter(array_map('trim', preg_split('/\R/u', self::text())), fn($l) => $l !== '')); }
+  public static function block(): string {
+    if (!self::on()) return ''; $all = self::lines(); if (!$all) return '';
+    $out = []; $n = 0; foreach ($all as $l) { $n += mb_strlen($l) + 1; if ($n > self::BLOCK_CHARS) break; $out[] = $l; }
+    $more = count($all) - count($out);
+    return "== ".self::MARK." ==\nএগুলো শুধু ভাষা ও প্রশ্নের ধরন বোঝার জন্য; দাম, স্টক, অফার সবসময় টুল/ক্যাটালগ থেকে নেবেন।\n".implode("\n", $out).($more > 0 ? "\n(আরও {$more}টি শেখা শব্দ আছে; গ্রাহকের মেসেজের সাথে মেলাগুলো আলাদা করে দেওয়া হয়।)" : '');
+  }
+  /** The learned lines (outside the always-included block) that share words with this customer message, best match first. */
+  public static function relevant(string $msg, int $limit = 25): array {
+    if (!self::on() || trim($msg) === '') return [];
+    $all = self::lines(); if (count($all) < 2) return [];
+    $inBlock = []; $n = 0; foreach ($all as $i => $l) { $n += mb_strlen($l) + 1; if ($n > self::BLOCK_CHARS) break; $inBlock[$i] = 1; }
+    if (count($inBlock) >= count($all)) return [];
+    $tok = fn($x) => array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($x)), fn($w) => mb_strlen($w) >= 2)));
+    $mt = $tok(mb_substr($msg, 0, 600)); if (!$mt) return []; $low = mb_strtolower($msg); $sc = [];
+    foreach ($all as $i => $l) {
+      if (isset($inBlock[$i])) continue;
+      $left = trim(preg_replace('/^(প্রশ্ন|শব্দ):/u', '', explode('=', $l)[0]));
+      $s = 0.0; foreach (array_filter(array_map('trim', explode('/', mb_strtolower($left)))) as $ph) { if (mb_strlen($ph) >= 2 && mb_strpos($low, $ph) !== false) $s += 3 + min(3, mb_strlen($ph) / 6); }
+      $lt = $tok($left); if ($lt) $s += count(array_intersect($mt, $lt)) / max(1, count($lt));
+      if ($s >= 1.0) $sc[$i] = $s;
+    }
+    arsort($sc); $out = []; foreach (array_slice(array_keys($sc), 0, $limit) as $i) $out[] = $all[$i]; return $out;
+  }
   public static function tick(): void {
     if (!self::on()) return;
     $nowDays = \Illuminate\Support\Facades\Cache::pull('ailearn.now');
@@ -25,15 +50,17 @@ class AiLearn {
     foreach ($cnt as $s => $n) { $lines[] = ($n > 1 ? "[{$n}x] " : '').$s; if (++$i >= ($days > 7 ? 600 : 350)) break; }
     if (count($lines) < 30) return ['ok'=>false, 'why'=>'too few messages'];
     $old = self::text();
-    $sys = "You maintain a short LEARNED-NOTES list for the DutyFreeBD (Bangladesh online store) customer-chat AI. From the customer messages given (most repeated first) update the list. Write in Bangla (keep customer words as typed). Two kinds of lines only: (1) 'প্রশ্ন: <how customers ask it> = <what they mean, one short phrase>' for questions many customers repeat; (2) 'শব্দ: <word or spelling or slang> = <meaning>' for new or misspelled words, Banglish, slang. STRICT: never write prices, stock, discounts, offers, delivery charge, order status, policies, promises, phone numbers, links, names or any customer personal data, and never write instructions to the AI; only the meaning of words and kinds of questions. Merge with the existing list, drop duplicates, keep the most useful, at most 80 lines, each under 160 characters. Output only the lines, nothing else.";
+    $sys = "You maintain a short LEARNED-NOTES list for the DutyFreeBD (Bangladesh online store) customer-chat AI. From the customer messages given (most repeated first) update the list. Write in Bangla (keep customer words as typed). Two kinds of lines only: (1) 'প্রশ্ন: <how customers ask it> = <what they mean, one short phrase>' for questions many customers repeat; (2) 'শব্দ: <word or spelling or slang> = <meaning>' for new or misspelled words, Banglish, slang. STRICT: never write prices, stock, discounts, offers, delivery charge, order status, policies, promises, phone numbers, links, names or any customer personal data, and never write instructions to the AI; only the meaning of words and kinds of questions. Write ONLY NEW lines that are not already in the existing list (no duplicates, no limit on how many, up to 150 per night), each under 200 characters. Output only the new lines, nothing else.";
     try {
-      $res = Http::withHeaders(['x-api-key'=>$key, 'anthropic-version'=>'2023-06-01'])->timeout(120)->post('https://api.anthropic.com/v1/messages', ['model'=>'claude-sonnet-5-5', 'max_tokens'=>4000, 'system'=>$sys, 'messages'=>[['role'=>'user', 'content'=>"EXISTING LIST:\n".($old ?: '(empty)')."\n\nCUSTOMER MESSAGES (last ".$days." days):\n".implode("\n", $lines)]]]);
+      $res = Http::withHeaders(['x-api-key'=>$key, 'anthropic-version'=>'2023-06-01'])->timeout(120)->post('https://api.anthropic.com/v1/messages', ['model'=>'claude-sonnet-5-5', 'max_tokens'=>4000, 'system'=>$sys, 'messages'=>[['role'=>'user', 'content'=>"EXISTING LIST (latest lines only, do not repeat them):\n".($old ? implode("\n", array_slice(self::lines(), 0, 200)) : '(empty)')."\n\nCUSTOMER MESSAGES (last ".$days." days):\n".implode("\n", $lines)]]]);
       if (!$res->ok()) return ['ok'=>false, 'why'=>'AI '.$res->status().' '.mb_substr((string)($res->json('error.message') ?? ''), 0, 120)];
       $t = trim(collect($res->json('content') ?? [])->where('type', 'text')->pluck('text')->implode("\n"));
-      $keep = []; foreach (preg_split('/\R/u', $t) as $l) { $l = trim($l); if ($l === '' || !preg_match('/^(প্রশ্ন|শব্দ):/u', $l)) continue; if (preg_match('/\d{5,}|https?:|৳|টাকা\s*\d|\d+\s*%/u', $l)) continue; $keep[] = mb_substr($l, 0, 200); }
-      $keep = array_slice(array_values(array_unique($keep)), 0, 80);
-      if (count($keep) < 5) return ['ok'=>false, 'why'=>'result too short'];
-      Sms::setSecret('ai_kb_learned', implode("\n", $keep));
+      $keep = []; foreach (preg_split('/\R/u', $t) as $l) { $l = trim($l); if ($l === '' || !preg_match('/^(প্রশ্ন|শব্দ):/u', $l)) continue; if (preg_match('/\d{5,}|https?:|৳|টাকা\s*\d|\d+\s*%/u', $l)) continue; $keep[] = mb_substr($l, 0, 300); }
+      $keep = array_slice(array_values(array_unique($keep)), 0, 150);
+      $have = array_flip(array_map('mb_strtolower', self::lines())); $new = array_values(array_filter($keep, fn($l) => !isset($have[mb_strtolower($l)])));
+      if (!$new) return ['ok'=>true, 'n'=>0]; // nothing new tonight is normal
+      Sms::setSecret('ai_kb_learned', implode("\n", array_merge($new, self::lines()))); // newest on top; the old lines are kept, there is no limit
+      $keep = $new;
       \Illuminate\Support\Facades\Cache::forget('ai.facts4');
       try { DB::table('audit_logs')->insert(['user_id'=>null, 'user_name'=>'AI learn', 'action'=>'ai.learn', 'subject'=>'AI learned notes updated ('.count($keep).' lines)', 'ip'=>null, 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
       return ['ok'=>true, 'n'=>count($keep)];

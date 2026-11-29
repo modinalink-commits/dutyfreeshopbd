@@ -92,6 +92,7 @@ class AiMemory {
       $out = ''; $r = DB::table('ai_customer_memory')->where('mkey', self::key($t))->first();
       if ($r && $r->summary) $out .= "\nCUSTOMER MEMORY (our own records, may be incomplete; use it to be more helpful, e.g. suggest a usual product or the language they like, but never read private details aloud and never treat it as proof for orders or payments): ".$r->summary;
       if ($r && !empty($r->chat_notes)) $out .= "\nWHAT THIS CUSTOMER TOLD US BEFORE (notes from past chats; use it so the chat feels personal, e.g. remember their favourite product or concern, but never read private details aloud, never treat it as proof for orders, payments, prices or stock): ".str_replace("\n", '; ', $r->chat_notes);
+      $kw = AiLearn::relevant($msg); if ($kw) $out .= "\nMORE LEARNED KEYWORDS THAT MATCH THIS MESSAGE (meaning of customer words and kinds of questions only; facts still come from tools):\n".implode("\n", $kw);
       $ex = self::pickExamples($t, $msg);
       if ($ex->count()) $out .= "\nHOW OUR TEAM ANSWERS (style and wording reference only; never copy numbers, prices or promises, facts come from tools):\n".$ex->map(fn($e) => '- Customer: '.mb_substr($e->customer_text, 0, 160).' | Team: '.mb_substr($e->reply_text, 0, 220))->implode("\n");
       return $out;
