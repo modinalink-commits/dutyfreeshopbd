@@ -60,6 +60,40 @@ class OrderConfirmReply {
     } catch (\Throwable $e) { report($e); return false; }
   }
 
+  /** Owner rule 30 Nov 2026: when a RETURNING customer confirms the order on WhatsApp (button or a plain written "কনফার্ম করছি"), the order moves New -> Approved by itself,
+   *  so nobody has to call in the morning. Source is saved as SYSTEM (never mixed with AI or MANUAL). Switch: setting wa_confirm_auto_approve (default on).
+   *  "Returning" = successfully received orders (not raw order count), at least wa_confirm_min_received (default 1).
+   *  Held for a person: not New any more, approved once before, duplicate, Suspended / Review Required customer, AI Verify High Risk or Failed, incomplete order data. */
+  public static function approveOnConfirm(object $o, int $tid, string $how): bool {
+    try {
+      if (Procure::set('wa_confirm_auto_approve', '1') === '0') return false;
+      $o = DB::table('orders')->find((int)$o->id); if (!$o || $o->status !== 'New' || !empty($o->duplicate_of_order_id) || !empty($o->approved_at)) return false;
+      $hold = null;
+      $cb = CustomerBenefit::check((string)$o->phone, null, (int)$o->id); $min = max(1, (int)Procure::set('wa_confirm_min_received', '1'));
+      if ((int)($cb['received'] ?? 0) < $min) return false; // a new customer: the usual steps stay as they are, nothing is logged
+      if (in_array($cb['status'] ?? '', ['Suspended', 'Review Required'], true)) $hold = 'কাস্টমার Review/Suspended';
+      if (!$hold && !empty($o->customer_id)) { $cu = DB::table('customers')->find($o->customer_id); if ($cu && !empty($cu->blocked)) $hold = 'কাস্টমার ব্লক করা'; }
+      if (!$hold) { $v = DB::table('order_ai_verifications')->where('order_id', $o->id)->first(); $ai = $v ? ($v->override_status ?: $v->verification_status) : null; if (in_array($ai, ['high', 'failed'], true)) $hold = 'AI Verify: '.(AiVerify::LABEL[$ai] ?? $ai); }
+      if (!$hold && (trim((string)$o->customer_name) === '' || trim((string)$o->address) === '' || (float)$o->total <= 0 || DB::table('order_items')->where('order_id', $o->id)->count() < 1)) $hold = 'অর্ডারের তথ্য অসম্পূর্ণ';
+      if (!$hold && ($db = DupGuard::block($o, 'Approved'))) $hold = 'ডুপ্লিকেট অর্ডার';
+      $prev = OrderActivity::$system; OrderActivity::$system = true;
+      try {
+        if ($hold) { if (!DB::table('order_activity_logs')->where('order_id', $o->id)->where('action_type', 'wa_confirm_approve_held')->exists()) OrderActivity::log((int)$o->id, 'wa_confirm_approve_held', null, null, 'কাস্টমার নিশ্চিত করেছে, কিন্তু অটো অ্যাপ্রুভ হয়নি · '.$hold.' · স্টাফ দেখবেন'); return false; }
+        $moved = DB::transaction(function () use ($o, $cb, $how) {
+          if (!DB::table('orders')->where('id', $o->id)->where('status', 'New')->whereNull('approved_at')->update(['status' => 'Approved', 'approved_at' => now(), 'updated_at' => now()])) return false;
+          DB::table('order_status_logs')->insert(['order_id' => $o->id, 'user_id' => null, 'user_name' => 'System', 'from_status' => 'New', 'to_status' => 'Approved', 'note' => 'Automatically approved: returning customer confirmed on WhatsApp ('.$how.') · received orders '.(int)$cb['received'], 'created_at' => now(), 'updated_at' => now()]);
+          ApprovalSource::stamp((int)$o->id, 'SYSTEM', null, 'WA-CONFIRM', 'Returning customer confirmed on WhatsApp ('.$how.')', 'System');
+          return true;
+        });
+        if ($moved) {
+          OrderActivity::log((int)$o->id, 'wa_confirm_auto_approve', 'New', 'Approved', 'পুরাতন কাস্টমার WhatsApp-এ নিশ্চিত করেছে · অর্ডার নিজে থেকে Approved', ['thread' => $tid, 'how' => $how, 'received' => (int)$cb['received']]);
+          try { DB::table('audit_logs')->insert(['user_id' => null, 'user_name' => 'System (rules)', 'action' => 'order.wa_confirm_approve', 'subject' => 'Order '.($o->invoice ?? $o->id).' approved: returning customer confirmed on WhatsApp', 'ip' => null, 'created_at' => now(), 'updated_at' => now()]); } catch (\Throwable $e) {}
+        }
+        return (bool)$moved;
+      } finally { OrderActivity::$system = $prev; }
+    } catch (\Throwable $e) { report($e); return false; }
+  }
+
   /** The chat may be closed by this rule only if nothing else is open in it. */
   public static function closable(object $t): bool {
     try {
@@ -92,6 +126,7 @@ class OrderConfirmReply {
       [$m, $why] = self::match($t, $mid, $btn['order'] ?? null, 48); if (!$m) return false;
       [$o, $c] = $m;
       if (!self::record($o, $c, (int)$t->id, $btn ? 'button' : 'typed')) return false; // record failed: stays open for the team
+      self::approveOnConfirm($o, (int)$t->id, $btn ? 'button' : 'typed'); // owner 30 Nov 2026: a returning customer who confirms is approved at once (no morning call)
       $fresh = DB::table('chat_threads')->find($t->id);
       if (!$fresh || !self::closable($fresh)) return false;
       self::closeThread($fresh, 'customer confirmed order '.($o->invoice ?? $o->id).($btn ? ' with the Yes button' : ' in writing'));
