@@ -8,7 +8,7 @@
     h += '<div class="pdp"><div class="gal"><div class="pic">' + D.picHtml(p, true) + '</div></div>';
     h += '<div class="buybox glass"><span class="kind">' + esc(D.catName(p.category)) + '</span><h1>' + esc(p.name) + '</h1>';
     h += '<div class="pp">' + (D.priced(p) ? D.money(p.price) + '<small>' + D.unitLabel(p) + '</small>' : 'Call for price') + '</div>';
-    h += '<span class="badges"><span class="stock ' + s.cls + '">' + s.label + '</span><span class="fdel">Free Delivery</span></span><p class="desc">' + esc(p.description) + '</p>';
+    h += '<span class="badges"><span class="stock ' + s.cls + '">' + s.label + '</span>' + D.fdelHtml + '</span><p class="desc">' + esc(p.description) + '</p>';
     if (can) {
       h += '<div class="qrow"><label for="q-val">Quantity</label><div class="step" role="group" aria-label="Quantity"><button type="button" id="q-dec" aria-label="Decrease quantity">−</button><span id="q-val" aria-live="polite">1</span><button type="button" id="q-inc" aria-label="Increase quantity">+</button></div><span class="subtotal">Subtotal <b id="sub">' + D.money(p.price) + '</b></span></div>';
       h += '<div class="pbtns"><button class="btn line" id="add" type="button">Add to cart</button><button class="btn" id="order" type="button">Order now</button></div><p class="note" id="inc" hidden></p><a class="btn line" href="#/cart" id="viewcart" style="display:none">View cart</a>';

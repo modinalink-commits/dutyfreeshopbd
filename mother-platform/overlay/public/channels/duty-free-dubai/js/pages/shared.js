@@ -11,6 +11,8 @@
   /* Owner 29 Nov 2026 (Option A): one Order now pill, the small cart icon inside it at the right. */
   D.cartIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v4M11 10.5h4"/></svg>';
   D.tickIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  /* Owner 29 Nov 2026 (Option E): logo cell + truck + Free Delivery. */
+  D.fdelHtml = '<span class="fdel"><i class="lg" aria-hidden="true"></i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Free Delivery</span>';
   D.card = function (p) {
     var s = D.stockInfo(p), href = '#/product/' + p.slug, can = D.priced(p) && p.stock > 0;
     var btn = !D.priced(p) ? '<a class="btn line" href="' + href + '">Call for price</a>'
@@ -19,7 +21,7 @@
     return '<article class="card"><a class="pic" href="' + href + '" tabindex="-1" aria-hidden="true">' + D.picHtml(p) + '</a>' +
       '<div class="info"><span class="kind">' + esc(D.catName(p.category)) + '</span>' +
       '<h3><a href="' + href + '">' + esc(p.name) + '</a></h3>' +
-      '<span class="stock ' + s.cls + '">' + s.label + '</span><span class="fdel">Free Delivery</span>' + D.priceHtml(p) + '</div>' +
+      '<span class="stock ' + s.cls + '">' + s.label + '</span>' + D.fdelHtml + '' + D.priceHtml(p) + '</div>' +
       '<div class="buy">' + btn + '</div></article>';
   };
   D.emptyCart = function () {
