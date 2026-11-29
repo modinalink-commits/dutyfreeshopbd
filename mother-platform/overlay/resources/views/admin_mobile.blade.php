@@ -37,6 +37,15 @@ main [style*="grid-template-columns:1fr 1fr"],main [style*="grid-template-column
 /* tables: one page scroll, not a scroll box inside the page; wide tables still scroll sideways */
 main .mc-ts,main .mc-sbox{max-height:none!important}
 main .mc-ts thead th,main .mc-sbox thead th{position:static!important}
+/* forms: 3-5 column inline grids become 2 columns; controls never wider than their cell */
+main [style*="grid-template-columns:repeat(3"],main [style*="grid-template-columns:repeat(4"],main [style*="grid-template-columns:repeat(5"],main [style*="grid-template-columns: repeat(3"],main [style*="grid-template-columns: repeat(4"],main [style*="grid-template-columns: repeat(5"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+main form input:not([type=checkbox]):not([type=radio]),main form select,main form textarea{max-width:100%;box-sizing:border-box}
+/* popups: near-full-width sheet at the bottom, scrolls inside, never taller than the screen */
+.ov,.modal,#scm{padding:8px!important;align-items:flex-end!important}
+.ov>*,.modal>*,#scm>*{width:100%!important;max-width:100%!important;max-height:92vh!important;overflow-y:auto;box-sizing:border-box}
+/* wide tables in a card: sideways scroll stays inside the card and the first column stays visible */
+main .card[style*="overflow"],main .rc-tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+main .card[style*="overflow"] table th:first-child,main .card[style*="overflow"] table td:first-child,main .rc-g th:first-child,main .rc-g td:first-child{position:sticky;left:0;background:#fff;z-index:1}
 }
 @media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}}
 </style>
