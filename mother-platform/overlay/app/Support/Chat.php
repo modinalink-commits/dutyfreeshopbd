@@ -366,7 +366,7 @@ class Chat {
     $tid = (int)$t->id; $what = []; $blame = !empty($t->assigned_to) ? (int)$t->assigned_to : 0;
     $handed = !empty($t->handoff_at); try { $handed = $handed || DB::table('chat_handoffs')->where('thread_id', $tid)->whereIn('status', ['open', 'accepted'])->exists(); } catch (\Throwable $e) {}
     $human = $handed || in_array((string)($t->intent ?? ''), ['complaint', 'refund', 'cancel', 'change_order', 'human_request', 'payment'], true) || \Illuminate\Support\Facades\Cache::has('ai.manual_off.'.$tid);
-    $aiWill = !$human && AiChat::chatOn() && in_array($t->channel, ['web', 'whatsapp', 'facebook'], true); // the AI will answer below: then the chat is released to the AI, not moved to another agent
+    $aiWill = !$human && AiChat::chatOn() && in_array($t->channel, ['web', 'whatsapp', 'facebook', 'instagram'], true); // the AI will answer below: then the chat is released to the AI, not moved to another agent
     // 1) move the chat away from an agent who has not replied to anyone for the whole wait
     try {
       if (!empty($t->assigned_to) && !$aiWill) {
@@ -386,7 +386,7 @@ class Chat {
     // Owner (14 Nov 2026): "needs a person" left behind by an earlier holding message must not keep the AI out for ever (live case: a customer waited 130 minutes because a holding message from the morning had marked the chat). Only a real hand-over, a sensitive subject or the manual OFF switch keeps the chat with staff.
     if (!$human && (!empty($t->needs_human) || !empty($t->ai_paused))) { try { DB::table('chat_threads')->where('id', $tid)->update(['needs_human'=>false, 'ai_paused'=>false, 'updated_at'=>now()]); } catch (\Throwable $e) {} }
     $answered = false;
-    if (!$human && AiChat::chatOn() && in_array($t->channel, ['web', 'whatsapp', 'facebook'], true)) {
+    if (!$human && AiChat::chatOn() && in_array($t->channel, ['web', 'whatsapp', 'facebook', 'instagram'], true)) {
       if (!empty($t->assigned_to) && ChatOwner::ready() && ChatOwner::system($tid, null, 'release', 'No reply from the owner for '.$min.' minutes: the AI answers this customer.')) $what[] = 'Taken from '.ChatOwner::name((int)$t->assigned_to).' (no reply for '.$min.' minutes) and given to the AI.';
       self::$force = true; try { self::aiReply($tid); } catch (\Throwable $e) { report($e); } finally { self::$force = false; }
       $n = DB::table('chat_threads')->find($tid); $answered = $n && ($n->last_dir ?? '') === 'out';
@@ -441,7 +441,7 @@ class Chat {
       $mid = (int)DB::table('chat_messages')->where('thread_id', $t->id)->where('dir', 'in')->max('id');
       $k = 'ai.backlog.'.$t->id.'.'.$mid; if (!\Illuminate\Support\Facades\Cache::add($k, 1, 172800)) continue;
       try {
-        if (in_array($t->channel, ['web', 'whatsapp', 'facebook'], true) && !AiChat::paused($t)) self::aiReply((int)$t->id);
+        if (in_array($t->channel, ['web', 'whatsapp', 'facebook', 'instagram'], true) && !AiChat::paused($t)) self::aiReply((int)$t->id);
         $n = DB::table('chat_threads')->find($t->id);
         // still waiting after the AI looked at it: the AI could not answer, so a person takes it
         if ($n && $n->last_dir === 'in' && $n->awaiting_reply && empty($n->handoff_at)) DB::table('chat_threads')->where('id', $t->id)->update(['needs_human'=>true, 'updated_at'=>now()]);
@@ -676,8 +676,8 @@ class Chat {
       if (DB::table('chat_threads')->where('id', $tid)->value('channel') === 'sms') return; // SMS inbox: people answer; no automatic replies (each SMS costs money)
       if (!self::$force && !AiSchedule::activeNow() && !self::aiTakeover($tid)) return; // outside the owner's AI hours staff answer, unless the AI took this chat over after the staff wait limit (staleTick)
       $t = DB::table('chat_threads')->find($tid);
-      if ($t && in_array($t->channel, ['web', 'whatsapp', 'facebook'], true) && ChatRules::ackDue($t)) { self::handoffAck($t); return; } // the rules just sent this chat to the agent queue: one short line to the customer, then nothing more from the AI
-      if (!$t || AiChat::paused($t) || !in_array($t->channel, ['web', 'whatsapp', 'facebook'], true)) return;
+      if ($t && in_array($t->channel, ['web', 'whatsapp', 'facebook', 'instagram'], true) && ChatRules::ackDue($t)) { self::handoffAck($t); return; } // the rules just sent this chat to the agent queue: one short line to the customer, then nothing more from the AI
+      if (!$t || AiChat::paused($t) || !in_array($t->channel, ['web', 'whatsapp', 'facebook', 'instagram'], true)) return;
       if (ChatOwner::ready() && $t->assigned_to !== null) return; // a person owns this conversation: the AI does not answer it
       $ext = $t->channel !== 'web'; // WhatsApp / Facebook Messenger: the reply is sent to the customer through the platform
       if ($ext) {
