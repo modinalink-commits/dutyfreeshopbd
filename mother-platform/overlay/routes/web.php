@@ -869,6 +869,8 @@ Route::withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestF
   Route::get('/invoice/{invoice}', [\App\Http\Controllers\StoreController::class,'invoice'])->name('order.invoice')->middleware('signed');
   Route::get('/cart-items', [\App\Http\Controllers\StoreController::class,'cartItems']);
   Route::get('/channel/me', [\App\Http\Controllers\StoreController::class,'channelMe'])->middleware('throttle:60,1');
+  Route::get('/channel/account', [\App\Http\Controllers\AccountController::class,'channelData'])->middleware('throttle:60,1');
+  Route::post('/channel/logout', [\App\Http\Controllers\AccountController::class,'channelLogout'])->middleware('throttle:30,1');
   Route::post('/checkout/lookup', [\App\Http\Controllers\CheckoutLookupController::class,'lookup'])->middleware('throttle:40,10');
   Route::post('/checkout/otp', [\App\Http\Controllers\CheckoutLookupController::class,'otp'])->middleware('throttle:20,10');
   Route::post('/checkout/verify', [\App\Http\Controllers\CheckoutLookupController::class,'verify'])->middleware('throttle:40,10');

@@ -25,7 +25,7 @@
       return L.map(function (l) { return '<div class="cr" data-id="' + l.p.id + '"><span class="cn">' + esc(l.p.name) + '</span><span class="cq"><button type="button" data-d="-1" aria-label="Decrease">−</button><b>' + l.qty + '</b><button type="button" data-d="1" aria-label="Increase">+</button></span><span class="cp">' + D.money(l.p.price * l.qty) + '</span><button type="button" class="cx" data-rm aria-label="Remove">×</button></div>'; }).join('');
     }
     var sub = L.reduce(function (n, l) { return n + l.p.price * l.qty; }, 0);
-    app.innerHTML = head + '<div class="co"><form class="panel form" id="co-form" novalidate><h2>Delivery details</h2>' +
+    app.innerHTML = head + '<div class="co"><form class="panel form" id="co-form" novalidate><h2>Delivery details</h2><p class="note" id="c-login">Have an account? <a href="#/account">Log in</a> to use your saved address.</p>' +
       '<label class="t2">Mobile number<input type="tel" id="c-phone" autocomplete="tel" inputmode="tel" required aria-describedby="e-phone"><span class="err" id="e-phone"></span></label>' +
       '<label class="t2">Full name<input type="text" id="c-name" autocomplete="name" required aria-describedby="e-name"><span class="err" id="e-name"></span></label>' +
       '<label class="t2">Email <small>(optional)</small><input type="email" id="c-mail" autocomplete="email" aria-describedby="e-mail"><span class="err" id="e-mail"></span></label>' +
@@ -65,12 +65,13 @@
     }
     $('c-phone').addEventListener('input', quote); $('c-addr').addEventListener('input', quote); quote();
 
-    /* returning customer: saved details are filled only when the signed-in session is verified; they stay editable */
-    var saved = ls('dfd-cust');
+    /* Only a signed-in customer gets their own saved details, and only from the server session. A guest form stays empty.
+       Older versions kept the last order's name, phone and address in this browser: that copy is removed so the next visitor on a shared device never sees it. */
+    try { localStorage.removeItem('dfd-cust'); } catch (e) {}
     function fill(n, p, a) { if (n && !$('c-name').value) $('c-name').value = n; if (p && !$('c-phone').value) $('c-phone').value = p; if (a && !$('c-addr').value) $('c-addr').value = a; quote(); }
     fetch('/channel/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.verified) fill(j.name, j.phone, j.address); else if (saved) fill(saved.n, saved.p, saved.a);
-    }).catch(function () { if (saved) fill(saved.n, saved.p, saved.a); });
+      if (j && j.verified) { fill(j.name, j.phone, j.address); var lg = $('c-login'); if (lg) lg.hidden = true; }
+    }).catch(function () {});
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var n = $('c-name').value.trim(), ph = $('c-phone').value.trim(), ad = $('c-addr').value.trim(), ok = true;
@@ -84,7 +85,7 @@
       var btn = $('c-go'); btn.disabled = true; btn.setAttribute('data-busy', '1'); btn.textContent = 'Placing order…'; cn.hidden = true;
       post('/order', { name: n, phone: ph, email: $('c-mail').value.trim(), address: ad, note: $('c-note').value.trim(), coupon: code, inc: tok, pay: 'cod', age18: 1, offers: $('c-offers').checked ? 1 : 0, items: ids, website: '' }).then(function (j) {
         if (!j || !j.ok) { btn.disabled = false; btn.textContent = 'Order submit'; cn.hidden = false; cn.textContent = (j && j.error) || 'Could not place the order. Please try again.'; cn.scrollIntoView({ block: 'center' }); return; }
-        ls('dfd-cust', { n: n, p: ph, a: ad }); ls('dfd-inc', ''); try { localStorage.removeItem('dfd-inc'); } catch (e) {}
+        ls('dfd-inc', ''); try { localStorage.removeItem('dfd-inc'); } catch (e) {}
         D.cart.clear();
         app.innerHTML = head + '<div class="done"><svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="#fbeeee"/><path d="M26 43l11 11 22-24" fill="none" stroke="#c9000b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '<h2>Order placed</h2><p>Invoice <b>' + esc(j.invoice) + '</b>. Pay cash on delivery. We will call you to confirm.</p><a class="btn" href="#/store">Back to store</a></div>';

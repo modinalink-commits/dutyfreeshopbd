@@ -1,5 +1,5 @@
 fe43f8b6cb422cca81ee18b74d3972f77e7852de database/migrations/2026_10_31_000001_mother_core.php
-e2697a2547210fa6b93660cd93ff2372e68be478 routes/web.php
+b065f083c26a4db68fc7b26addaa5585cd68a595 routes/web.php
 46ac6330ace84450b442d0d57c5c06f20c41f945 app/Models/Mother.php
 0bc60d7d9c855d84bfb4210c207b3492bf52f588 app/Http/Controllers/AdminController.php
 242316b2ef0a0967e6815e39fcbc7377349fdc17 app/Console/Commands/MotherInstall.php
@@ -52,7 +52,7 @@ e92c5075c5266882f35b3a3e18bfe14f44d16178 resources/views/report_details.blade.ph
 2f840d53881d8aeaf0c5959161774787e5f540bc database/migrations/2026_10_31_000005_storefront.php
 03d797d8a164509d198bf294374b87f67071c968 app/Console/Commands/MotherSyncFeed.php
 69fea07d5dc90ef812b3d8f9d79c2109de84bdfd app/Console/Commands/MotherGuard.php
-022bed7030b65f70dca52b11702d9b0a24bdd745 app/Http/Controllers/StoreController.php
+28b42f12a8df01c6be120b33e78c7edce562fa38 app/Http/Controllers/StoreController.php
 a17c2e3ce9064c2458ede910a325849cdf783e3c resources/views/store/layout.blade.php
 80d4fbcccf85561a18b9ea7f3555139732832941 resources/views/store/card.blade.php
 4a5eb7ee8d7960886fcb97c690bbb604ec69eb1f resources/views/store/home_sec.blade.php
@@ -148,7 +148,7 @@ db419b5f88161e8b0a055b17c4c6898e87068729 resources/views/chat_settings.blade.php
 c717e9d6f73f9a53b2b6819b002f89b7698dc625 resources/views/store/chat_widget.blade.php
 8ef44ec83018599b320f051052bacbfe3df2f254 database/migrations/2026_10_31_000023_chat_read_at.php
 3d66eebc3b7fea5b3bbd5bbfde36548092f2b957 database/migrations/2026_10_31_000024_chat_ai.php
-da4eaf7db9fbf4b1c2baa42de044e7ec96f342de app/Http/Controllers/AccountController.php
+8989c3a3f4bea1dac824f80dcfbbe3f6fa20efbc app/Http/Controllers/AccountController.php
 65c55190adc9d8875df2bbeb1d798a4877fd7f59 resources/views/store/account.blade.php
 1147963dceb14f2a6979b72f4a6f6072f1dc78f2 resources/views/store/account_auth.blade.php
 9aff5efe579d3d9fecc6d438e6dce4e34ba0ff5c database/migrations/2026_10_31_000025_customer_accounts.php
@@ -2002,18 +2002,19 @@ f2ca28b52b26c6e169d1de710c53821aadc7b73d public/channels/duty-free-dubai/logo/he
 3569bf365d78a36d64cc447eba600f1da1c17eb6 resources/channels/duty-free-dubai/views/store/theme_foot.blade.php
 05ccbeb57f1d586e2801b793bc4daf95abdb17c5 database/migrations/2026_11_28_160000_dubai_channel_live_catalogue.php
 228638be5008522aa6b447141452662d283e78b9 public/channels/duty-free-dubai/css/base.css
-3416d4543c08020655347602fcd2913404a26739 public/channels/duty-free-dubai/css/flow.css
+8bafc7ed3ddbd3c667ce8a6c82ce22f110cb2b15 public/channels/duty-free-dubai/css/flow.css
 365a9cc3612fc86681e354511cd3e5ad6a8d283b public/channels/duty-free-dubai/js/app.js
 369706c0479ca1dbfea7abb4217eb13d12b07a96 public/channels/duty-free-dubai/js/core.js
 0bd3012003d4c006f7f998a3e873b86698cfd886 public/channels/duty-free-dubai/js/pages/cart.js
-9c71ac811384a0f07d595f172c207115d7ed9b44 public/channels/duty-free-dubai/js/pages/checkout.js
+5cc957319121be0a54b5acef479050024768a089 public/channels/duty-free-dubai/js/pages/account.js
+a1e1a2550fd23fdcca0fedc12e0bfc277148245c public/channels/duty-free-dubai/js/pages/checkout.js
 ba3caa4a8677f90d7256f6790d6190db722b6a62 public/channels/duty-free-dubai/js/pages/home.js
 3155cba19f31e6e061fcb92e981db9e2421e2ffe public/channels/duty-free-dubai/img/hero.webp
 a414c74bf9917d2bda223e1ec0655cc1317c9798 public/channels/duty-free-dubai/js/pages/product.js
 b2afbc783040ad7247a1e50db1e5d896b19ef54e public/channels/duty-free-dubai/js/pages/shared.js
 ee2a4e7a072ae1dcf3fc0d4772547708185a8979 public/channels/duty-free-dubai/js/pages/store.js
 a7562fad9df3785b432e6886a8bf6a4fc9a8ef18 resources/channels/duty-free-dubai/views/store/category.blade.php
-d24c1ecdc753a9596b69415ea51dfabf60976919 resources/channels/duty-free-dubai/views/store/dfd_app.blade.php
+b04ce070e26302e09ddfe390e36905a909821cd8 resources/channels/duty-free-dubai/views/store/dfd_app.blade.php
 f876ab2d8fa2e0659b83251b02061eba086597e2 resources/channels/duty-free-dubai/views/store/home.blade.php
 868f4e8cee03fe5d48e1fa56129ce3ab58f5dc85 resources/channels/duty-free-dubai/views/store/product.blade.php
 4633a7fc0435853015b7d659c2c28adcdd62c5c9 resources/channels/duty-free-dubai/views/store/search.blade.php

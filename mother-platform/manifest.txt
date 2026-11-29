@@ -2006,6 +2006,7 @@ public/channels/duty-free-dubai/css/flow.css
 public/channels/duty-free-dubai/js/app.js
 public/channels/duty-free-dubai/js/core.js
 public/channels/duty-free-dubai/js/pages/cart.js
+public/channels/duty-free-dubai/js/pages/account.js
 public/channels/duty-free-dubai/js/pages/checkout.js
 public/channels/duty-free-dubai/js/pages/home.js
 public/channels/duty-free-dubai/img/hero.webp

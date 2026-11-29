@@ -70,10 +70,10 @@
 <header class="top">
   <div class="top-in glass">
     <a class="logo" href="#/" aria-label="Duty Free Dubai, home"><img src="{{ $A('logo/header-light@2x.png') }}" alt="Duty Free Dubai" width="200" height="54"></a>
-    <nav class="nav" aria-label="Main"><a href="#/" data-nav="/">Home</a><a href="#/store" data-nav="/store">Store</a><a href="#/cart" data-nav="/cart">Cart</a></nav>
+    <nav class="nav" aria-label="Main"><a href="#/" data-nav="/">Home</a><a href="#/store" data-nav="/store">Store</a><a href="#/cart" data-nav="/cart">Cart</a><a href="#/account" data-nav="/account">My Account</a></nav>
     <form class="search" id="searchform" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search products" aria-label="Search products" autocomplete="off"></form>
     <button class="cartbtn" id="open-cart" type="button" aria-haspopup="dialog">Cart <span class="badge" id="count">0</span></button>
-    <nav class="mnav" aria-label="Main (mobile)"><a href="#/" data-nav="/">Home</a><a href="#/store" data-nav="/store">Store</a><a href="#/cart" data-nav="/cart">Cart</a></nav>
+    <nav class="mnav" aria-label="Main (mobile)"><a href="#/" data-nav="/">Home</a><a href="#/store" data-nav="/store">Store</a><a href="#/cart" data-nav="/cart">Cart</a><a href="#/account" data-nav="/account">My Account</a></nav>
   </div>
 </header>
 <main class="wrap page" id="app" aria-live="off"></main>
@@ -107,6 +107,7 @@ window.DFD = window.DFD || {};
 <script src="{{ $A('js/pages/product.js') }}"></script>
 <script src="{{ $A('js/pages/cart.js') }}"></script>
 <script src="{{ $A('js/pages/checkout.js') }}"></script>
+<script src="{{ $A('js/pages/account.js') }}"></script>
 <script src="{{ $A('js/app.js') }}"></script>
 </body>
 </html>

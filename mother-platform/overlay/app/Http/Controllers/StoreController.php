@@ -681,7 +681,9 @@ class StoreController extends Controller {
     $ph = substr(preg_replace('/\D/','',(string)$sp), -11);
     $c = DB::table('customers')->where('phone',$ph)->first(['name','email']);
     $o = DB::table('orders')->where('phone',$ph)->where('status','!=','Cancel')->orderByDesc('id')->first(['customer_name','address']);
-    return response()->json(['verified'=>true,'name'=>(string)($c->name ?? $o->customer_name ?? ''),'phone'=>$ph,'address'=>(string)($o->address ?? '')])->header('Cache-Control','no-store');
+    $a = $c ? DB::table('customer_addresses')->where('customer_id', DB::table('customers')->where('phone',$ph)->value('id'))->orderByDesc('is_default')->orderBy('id')->first() : null; // the customer's own default saved address comes first
+    $sa = $a ? trim(implode(', ', array_filter([$a->road, $a->area, $a->thana, $a->district]))) : '';
+    return response()->json(['verified'=>true,'name'=>(string)($c->name ?? $o->customer_name ?? ''),'phone'=>$ph,'address'=>$sa !== '' ? $sa : (string)($o->address ?? '')])->header('Cache-Control','no-store');
   }
   /** Checkout progress tracking: one "incomplete order" per browser session, updated as the customer types. Never confirms, never sends SMS, never touches stock or courier. */
   public function trackEvent(Request $r) { \App\Support\ProductTrack::event($r); return response()->noContent(); }

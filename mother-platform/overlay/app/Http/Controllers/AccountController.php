@@ -471,4 +471,19 @@ class AccountController extends StoreController {
     $addr = $a ? trim(implode(', ', array_filter([$a->road, $a->area, $a->thana]))) : ($lastO->address ?? '');
     return response()->json(['in'=>true, 'p'=>$c->phone, 'n'=>$c->name, 'e'=>$c->email ?: '', 'a'=>$addr, 'd'=>$a->district ?? ($lastO->district ?? '')])->header('Cache-Control', 'no-store');
   }
+  /** Duty Free Dubai storefront: one JSON snapshot of the signed-in customer's own profile, saved addresses and orders. Session cookie only; nothing is returned for guests. */
+  public function channelData(Request $r) {
+    $c = $this->me($r); $h = ['Cache-Control'=>'no-store'];
+    if (!$c) return response()->json(['in'=>false, 'sms'=>Sms::configured()])->withHeaders($h);
+    $addr = DB::table('customer_addresses')->where('customer_id', $c->id)->orderByDesc('is_default')->orderBy('id')->get(['id', 'label', 'receiver', 'phone', 'district', 'thana', 'area', 'road', 'landmark', 'is_default'])->all();
+    $ord = $this->orders($c)->orderByDesc('id')->limit(30)->get(['id', 'invoice', 'status', 'total', 'created_at']);
+    $its = $this->thumbs($ord->pluck('id')->all());
+    $orders = $ord->map(fn($o) => ['invoice'=>$o->invoice, 'date'=>substr((string)$o->created_at, 0, 10), 'status'=>$this->group((string)$o->status), 'total'=>(int)round((float)$o->total),
+      'items'=>array_map(fn($i) => ['name'=>(string)$i->name, 'qty'=>(int)$i->qty], $its[$o->id] ?? [])])->all();
+    return response()->json(['in'=>true, 'sms'=>Sms::configured(), 'profile'=>['name'=>(string)$c->name, 'email'=>(string)($c->email ?? ''), 'phone'=>(string)$c->phone, 'verified'=>!empty($c->phone_verified_at)], 'addresses'=>$addr, 'orders'=>$orders])->withHeaders($h);
+  }
+  public function channelLogout(Request $r) {
+    if ($t = (string)$r->cookie('dfa')) DB::table('customer_sessions')->where('token_hash', hash('sha256', $t))->delete();
+    return response()->json(['ok'=>true])->withCookie(cookie()->forget('dfa'))->withHeaders(['Cache-Control'=>'no-store']);
+  }
 }
