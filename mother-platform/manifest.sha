@@ -2002,7 +2002,7 @@ f2ca28b52b26c6e169d1de710c53821aadc7b73d public/channels/duty-free-dubai/logo/he
 3569bf365d78a36d64cc447eba600f1da1c17eb6 resources/channels/duty-free-dubai/views/store/theme_foot.blade.php
 05ccbeb57f1d586e2801b793bc4daf95abdb17c5 database/migrations/2026_11_28_160000_dubai_channel_live_catalogue.php
 228638be5008522aa6b447141452662d283e78b9 public/channels/duty-free-dubai/css/base.css
-f53c9ee9ea1d6ce5a74cc88257644e36b0e02941 public/channels/duty-free-dubai/css/flow.css
+28f6e22902d9448deee439e1ff1e32f0b1600c4a public/channels/duty-free-dubai/css/flow.css
 365a9cc3612fc86681e354511cd3e5ad6a8d283b public/channels/duty-free-dubai/js/app.js
 369706c0479ca1dbfea7abb4217eb13d12b07a96 public/channels/duty-free-dubai/js/core.js
 0bd3012003d4c006f7f998a3e873b86698cfd886 public/channels/duty-free-dubai/js/pages/cart.js
@@ -2010,7 +2010,7 @@ f53c9ee9ea1d6ce5a74cc88257644e36b0e02941 public/channels/duty-free-dubai/css/flo
 ba3caa4a8677f90d7256f6790d6190db722b6a62 public/channels/duty-free-dubai/js/pages/home.js
 3155cba19f31e6e061fcb92e981db9e2421e2ffe public/channels/duty-free-dubai/img/hero.webp
 9141c60fdaca67e4b0e119d9ba9a71b0987edf37 public/channels/duty-free-dubai/js/pages/product.js
-d09c6666451ccef056d5a058f537b26a3b5bef35 public/channels/duty-free-dubai/js/pages/shared.js
+81d3b66154e594081573bce64ed237f64be83eb0 public/channels/duty-free-dubai/js/pages/shared.js
 385bbb88a74076ff37a85a96326d796f6557d388 public/channels/duty-free-dubai/js/pages/store.js
 a7562fad9df3785b432e6886a8bf6a4fc9a8ef18 resources/channels/duty-free-dubai/views/store/category.blade.php
 d24c1ecdc753a9596b69415ea51dfabf60976919 resources/channels/duty-free-dubai/views/store/dfd_app.blade.php

@@ -8,11 +8,14 @@
     if (!D.priced(p)) return '<div class="price call' + (cls ? ' ' + cls : '') + '">Call for price</div>';
     return '<div class="price' + (cls ? ' ' + cls : '') + '">' + D.money(p.price) + '<small>' + D.unitLabel(p) + '</small></div>';
   };
+  /* Owner 29 Nov 2026 (Option A): one Order now pill, the small cart icon inside it at the right. */
+  D.cartIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v4M11 10.5h4"/></svg>';
+  D.tickIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   D.card = function (p) {
     var s = D.stockInfo(p), href = '#/product/' + p.slug, can = D.priced(p) && p.stock > 0;
     var btn = !D.priced(p) ? '<a class="btn line" href="' + href + '">Call for price</a>'
       : p.stock <= 0 ? '<button class="btn" type="button" disabled>Out of stock</button>'
-      : '<a class="btn" href="#/checkout?buy=' + p.id + '&qty=1" aria-label="Order ' + esc(p.name) + ' now">Order now</a><button class="btn line" type="button" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">Add to cart</button>';
+      : '<div class="split"><a class="btn" href="#/checkout?buy=' + p.id + '&qty=1" aria-label="Order ' + esc(p.name) + ' now">Order now</a><button class="ic" type="button" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + D.cartIcon + '</button></div>';
     return '<article class="card"><a class="pic" href="' + href + '" tabindex="-1" aria-hidden="true">' + D.picHtml(p) + '</a>' +
       '<div class="info"><span class="kind">' + esc(D.catName(p.category)) + '</span>' +
       '<h3><a href="' + href + '">' + esc(p.name) + '</a></h3>' +
@@ -27,7 +30,10 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-add]'); if (!b) return;
     var id = Number(b.getAttribute('data-add')), q = Number(b.getAttribute('data-qty') || 1), p = D.byId(id);
-    if (D.cart.add(id, q)) D.toast(p.name + ' · Added');
+    if (D.cart.add(id, q)) {
+      D.toast(p.name + ' · Added');
+      if (b.classList.contains('ic')) { b.innerHTML = D.tickIcon; clearTimeout(b._t); b._t = setTimeout(function () { b.innerHTML = D.cartIcon; }, 1600); }
+    }
   });
   D.crumbs = function (items) {
     return '<nav class="crumbs" aria-label="Breadcrumb">' + items.map(function (it, i) {

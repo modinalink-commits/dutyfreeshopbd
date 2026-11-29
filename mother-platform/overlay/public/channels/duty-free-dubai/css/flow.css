@@ -166,6 +166,12 @@
 
 /* product cards: Order now over Add to cart, full width, same height on every card */
 .card .buy { flex-direction: column; align-items: stretch; gap: 6px; padding: 0 4px 4px; }
+.card .buy .split { display: flex; width: 100%; min-height: 44px; border-radius: 999px; background: var(--or-d); overflow: hidden; }
+.card .buy .split .btn { flex: 1 1 auto; min-width: 0; width: auto; margin: 0; min-height: 44px; border-radius: 0; background: transparent; box-shadow: none; padding: 0 8px; }
+.card .buy .split .btn:hover, .card .buy .split .ic:hover { background: rgba(0,0,0,.2); box-shadow: none; }
+.card .buy .split .ic { flex: none; width: 54px; min-height: 44px; display: grid; place-items: center; border: 0; border-left: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff; cursor: pointer; padding: 0; }
+.card .buy .split .btn:focus-visible, .card .buy .split .ic:focus-visible { outline: 3px solid #232323; outline-offset: -4px; }
+@media (max-width: 760px) { .card .buy .split .ic { width: 46px; } .catrow .card .buy .split, .catrow .card .buy .split .btn, .catrow .card .buy .split .ic { min-height: 40px; } }
 .card .buy .btn { flex: none; width: 100%; margin: 0; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
 
 .sumbox .cr { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; font-size: .94rem; }
