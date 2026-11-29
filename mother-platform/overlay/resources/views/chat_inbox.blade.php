@@ -189,6 +189,19 @@ main{padding-top:6px!important;padding-bottom:6px!important}
 .ibvw{display:inline-flex;background:#EEF0F3;border-radius:9px;padding:3px;gap:2px}
 .ibvw button{border:0;background:transparent;padding:6px 14px;border-radius:7px;font-weight:600;font-size:13px;color:#6B7280;cursor:pointer;font-family:inherit}
 .ibvw button.on{background:#fff;color:#0B1B33;box-shadow:0 1px 2px rgba(11,27,51,.12)}
+/* owner 29 Nov 2026: the staff-share line lives in the header, in one row with the title, status chips, Update, Sound and the view switch. Every control in it is 32px high with the same corner and border. */
+#ibtop{gap:8px 10px!important}
+#ibtop #ibsh{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;justify-content:flex-end}
+#ibtop #ibsh[hidden]{display:none}
+#ibtop #ibu .k,#ibtop #ibsh .rt,#ibtop #ibsh .pd,#ibtop #ibsh .br,#ibtop .ibtl button,#ibtop .ibvw{height:32px!important;box-sizing:border-box;border-radius:8px}
+#ibtop #ibsh .t{font-size:12.5px}
+#ibtop #ibsh .br{flex:0 1 280px!important;align-items:stretch}
+#ibtop #ibsh .sg{font-size:12px}
+#ibtop #ibsh .rt{display:inline-flex;align-items:center;padding:0 10px;font-size:12.5px;order:5}
+#ibtop #ibsh .pd{align-items:stretch}#ibtop #ibsh .pd button{height:100%;padding:0 11px;font-size:12.5px}
+#ibtop .ibvw button{height:26px}
+.fbar{display:flex!important;flex-direction:column}
+@media(max-width:900px){#ibsh{display:none!important}}
 .fbar #ibf1{overflow:visible!important;flex-wrap:wrap!important}.fbar #ibf2{display:none!important}.fm{position:relative}.fm .fmb i{font-style:normal;font-size:10px;opacity:.7}.fmenu{position:absolute;top:44px;left:0;z-index:30;min-width:210px;background:#fff;border:1px solid #E5E7EB;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.14);padding:6px;display:flex;flex-direction:column;gap:2px}.fmenu[hidden]{display:none}.fmenu.fmr{left:auto;right:0}.fbar .fmenu a{height:34px;border:0;border-radius:8px;justify-content:space-between;width:100%;box-sizing:border-box}.ibsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;background:linear-gradient(100deg,#FFE9DC,#EEF2FF 55%,#E6F6EE);padding:10px;border-radius:14px;margin:0 0 12px}
 .ibsum button{all:unset;box-sizing:border-box;cursor:pointer;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.9);border-radius:10px;padding:8px 12px;min-width:0;box-shadow:0 1px 3px rgba(11,27,51,.06);font-family:inherit}
 .ibsum button:hover{background:rgba(255,255,255,.85)}.ibsum button.on{background:#fff;border-color:#F95505;box-shadow:0 0 0 1px #F95505}.ibsum button:focus-visible{outline:2px solid #F95505;outline-offset:1px}
@@ -366,10 +379,10 @@ main{padding-top:6px!important;padding-bottom:6px!important}
 #chCalls .ci .t{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 #chCalls .ci small{color:#6B7280}#chCalls .nt{padding:10px 0;font-size:12px;color:#6B7280}
 </style>
-<div id="ibtop" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"><div style="flex:1"><h1 style="margin:0">Messages <span id="ibu"></span></h1><span style="font-size:12px;color:#6B7280">Facebook, Instagram, WhatsApp and Website Chat in one inbox.</span></div><div class="ibtl" id="ibtl"><button type="button" id="ibup" title="Fetch the latest messages. This never marks anything as seen.">↻ Update</button><button type="button" id="ibm">🔔 Sound on</button></div><div class="ibvw" id="ibvw" role="tablist"><button type="button" data-v="board">Message Dashboard</button><button type="button" data-v="inbox">Inbox</button></div>
+<div id="ibtop" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"><div style="flex:1"><h1 style="margin:0">Messages <span id="ibu"></span></h1><span style="font-size:12px;color:#6B7280">Facebook, Instagram, WhatsApp and Website Chat in one inbox.</span></div><div id="ibsh" hidden></div><div class="ibtl" id="ibtl"><button type="button" id="ibup" title="Fetch the latest messages. This never marks anything as seen.">↻ Update</button><button type="button" id="ibm">🔔 Sound on</button></div><div class="ibvw" id="ibvw" role="tablist"><button type="button" data-v="board">Message Dashboard</button><button type="button" data-v="inbox">Inbox</button></div>
 </div>
 <div class="ibsum" id="ibsum" hidden style="display:none"></div>
-<div class="fbar" id="ibfb"><div class="fr" id="ibf1"></div><div id="ibsh" hidden></div><div class="fr" id="ibf2"></div></div>
+<div class="fbar" id="ibfb"><div class="fr" id="ibf1"></div><div class="fr" id="ibf2"></div></div>
 <button type="button" id="ibback">← All conversations</button>
 <div class="mbx" id="ibx"><div class="ls"><div class="stk"><div class="tp"><button type="button" id="iball">← All conversations</button></div><div class="sq" style="padding-top:9px"><input id="ibq" type="search" placeholder="Search name, mobile, invoice (Ctrl K)"></div></div><div class="lt" id="ibl" data-keep></div></div>
 <div class="cv" id="ibc" data-keep><div class="emp" style="margin:auto">Select a conversation to read and reply.<br>New messages appear here and as a popup anywhere in the dashboard.</div></div></div>
