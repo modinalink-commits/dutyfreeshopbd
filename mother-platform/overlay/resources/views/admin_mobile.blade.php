@@ -44,6 +44,7 @@ main form input:not([type=checkbox]):not([type=radio]),main form select,main for
 .ov,.modal,#scm{padding:8px!important;align-items:flex-end!important}
 .ov>*,.modal>*,#scm>*{width:100%!important;max-width:100%!important;max-height:92vh!important;overflow-y:auto;box-sizing:border-box}
 /* wide tables in a card: sideways scroll stays inside the card and the first column stays visible */
+main .card:has(table.mc-t){max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 main .card[style*="overflow"],main .rc-tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 main .card[style*="overflow"] table th:first-child,main .card[style*="overflow"] table td:first-child,main .rc-g th:first-child,main .rc-g td:first-child{position:sticky;left:0;background:#fff;z-index:1}
 }
