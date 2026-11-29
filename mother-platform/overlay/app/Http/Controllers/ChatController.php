@@ -14,7 +14,7 @@ class ChatController extends Controller {
 
   /** "Our Action Pending": the customer is waiting and the next move is a person's (hand-off, needs a person, held by someone, or a request only a person can handle). */
     /** Waiting for Customer: we have answered (or the status says waiting) and the customer owes the next message. Same rule as the board column. */
-    public static function waitScope($q) { return $q->where('status', '!=', 'resolved')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->where(fn($w) => $w->where('status', 'waiting')->orWhereNotNull('last_successful_agent_reply_at')); }
+    public static function waitScope($q) { $q->where(fn($x) => $x->whereNotNull('assigned_to')->orWhereNotIn('id', self::aiScope(DB::table('chat_threads'))->select('id'))); if (Chat::fuReady()) $q->whereNull('follow_up_at'); return $q->where('status', '!=', 'resolved')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->where(fn($w) => $w->where('status', 'waiting')->orWhereNotNull('last_successful_agent_reply_at')); }
 
   public static function ourScope($q) {
     return $q->where('status', '!=', 'resolved')->where('awaiting_reply', true)->where(function ($w) {
