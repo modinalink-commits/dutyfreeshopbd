@@ -33,6 +33,9 @@ class ChatController extends Controller {
     \App\Support\OpcacheGuard::tick();
     $q = DB::table('chat_threads');
     $f = (string)$r->query('f', 'all');
+    $ch = in_array((string)$r->query('ch'), ['facebook', 'instagram', 'whatsapp', 'web', 'sms'], true) ? (string)$r->query('ch') : null; // one channel on top of any filter; every number below follows it
+    if ($ch) $q->where('channel', $ch);
+    $T = fn() => DB::table('chat_threads')->when($ch, fn($x) => $x->where('channel', $ch));
     // A search (name, mobile number, invoice) always looks through every conversation, open or closed, whatever tab is selected: this is the customer's full message history.
     if (trim((string)$r->query('q')) !== '' || $f === 'history') $f = 'all';
     $hist = (string)$r->query('f') === 'history' || trim((string)$r->query('q')) !== '';
@@ -63,16 +66,16 @@ class ChatController extends Controller {
     $rows = $q->orderByRaw("case when status <> 'resolved' and awaiting_reply then 1 when status <> 'resolved' and (status = 'waiting' or coalesce(needs_human, false)) then 2 when status <> 'resolved' then 3 else 4 end")
       ->orderByRaw($slaFirst ? "case when status <> 'resolved' and awaiting_reply then coalesce(" . (\App\Support\ChatOwner::ready() ? 'awaiting_since, ' : '') . "last_customer_message_at, last_at) end asc nulls last" : "$lcm desc")->orderByDesc('id')->limit(120)->get();
     $orq = 0; try { $orq = (int)DB::table('chat_order_requests')->where('status', 'review')->count(); } catch (\Throwable $e) {}
-    $hum = 0; try { $hum = (int)Chat::humanScope(DB::table('chat_threads'))->count(); } catch (\Throwable $e) {}
-    $rep = 0; try { $rep = (int)DB::table('chat_threads')->whereNotNull('reported_at')->whereNull('report_solved_at')->count(); } catch (\Throwable $e) {}
+    $hum = 0; try { $hum = (int)Chat::humanScope($T())->count(); } catch (\Throwable $e) {}
+    $rep = 0; try { $rep = (int)$T()->whereNotNull('reported_at')->whereNull('report_solved_at')->count(); } catch (\Throwable $e) {}
     // Inbox v2: which waiting chats need a person (the rest were answered by the AI and wait on the customer). Display only; the Awaiting rule is unchanged.
     $cards = Chat::cards($rows); $pp = [];
-    try { $ids = $rows->pluck('id')->all(); if ($ids) $pp = array_flip(Chat::humanScope(DB::table('chat_threads')->whereIn('id', $ids))->pluck('id')->all()); } catch (\Throwable $e) {}
+    try { $ids = $rows->pluck('id')->all(); if ($ids) $pp = array_flip(Chat::humanScope($T()->whereIn('id', $ids))->pluck('id')->all()); } catch (\Throwable $e) {}
     foreach ($cards as &$c) $c['person'] = isset($pp[$c['id']]); unset($c);
     // Same rule in the final order: customer-message time (or a missed/answered call time) decides, never the bot's or staff's own messages. Late replies keep longest-waiting-first.
     foreach ($cards as $i => &$c) { $b = $c['status'] === 'resolved' ? 4 : (!empty($c['awaiting']) ? 1 : (($c['status'] === 'waiting' || !empty($c['needs_human'])) ? 2 : 3)); $ac = max((int)strtotime((string)($c['lcm'] ?? $c['last_at'] ?? '')), (int)strtotime((string)($c['last_call']['at'] ?? ''))); $c['_k'] = [$b, ($slaFirst && $b === 1) ? $i : -$ac, $i]; } unset($c);
     usort($cards, fn($x, $y) => $x['_k'] <=> $y['_k']); foreach ($cards as &$c) unset($c['_k']); unset($c);
-    $unread = Chat::unreadTotal();
+    $unread = $ch ? (int)Chat::notOrder($T()->where('awaiting_reply', true)->where('status', '!=', 'resolved'))->count() : Chat::unreadTotal();
     // today's service numbers (Dhaka day), cached for a minute
     $svc = \Illuminate\Support\Facades\Cache::remember('chat.svc', 60, function () { try { $d = now('Asia/Dhaka')->startOfDay()->utc(); $r = DB::table('chat_messages')->where('created_at', '>=', $d)->selectRaw("count(*) filter (where dir = 'in') inc, count(*) filter (where dir = 'out' and status <> 'failed' and coalesce(is_ai, false)) ai, count(*) filter (where dir = 'out' and status <> 'failed' and not coalesce(is_ai, false)) nonai")->first(); $nm = DB::table('users')->pluck('name')->filter()->map(fn ($n) => trim((string)$n))->unique()->values()->all(); $st = $nm ? (int)DB::table('chat_messages')->where('created_at', '>=', $d)->where('dir', 'out')->where('status', '<>', 'failed')->whereRaw('not coalesce(is_ai, false)')->whereIn('user_name', $nm)->count() : 0; return ['in'=>(int)$r->inc, 'ai'=>(int)$r->ai, 'staff'=>$st, 'other'=>max(0, (int)$r->nonai - $st)]; } catch (\Throwable $e) { return null; } });
     // Staff reply share (14 Nov 2026): who is answering customers. Only real staff accounts that sent at least one reply appear; AI and failed sends are not counted. Share is by customers answered, so many short replies to one customer do not inflate it.
@@ -85,12 +88,12 @@ class ChatController extends Controller {
         $o = ['all'=>null, 'by'=>[]]; foreach ($rows as $r) { if ($r->n === null) $o['all'] = ['s'=>(int)round($r->med), 'k'=>(int)$r->k]; else $o['by'][(string)$r->n] = ['s'=>(int)round($r->med), 'k'=>(int)$r->k]; } return $o; } catch (\Throwable $e) { return null; } };
       $d = now('Asia/Dhaka')->startOfDay(); return ['d1'=>$get($d->copy()->utc()), 'd7'=>$get($d->copy()->subDays(6)->utc()), 'w1'=>$wait($d->copy()->utc()), 'w7'=>$wait($d->copy()->subDays(6)->utc())];
     } catch (\Throwable $e) { return null; } });
-    $mine = 0; $queue = 0; try { $mine = (int)DB::table('chat_threads')->where('assigned_to', auth()->id())->where('status', '!=', 'resolved')->count(); $queue = (int)Chat::humanScope(DB::table('chat_threads')->whereNull('assigned_to'))->count(); } catch (\Throwable $e) {}
+    $mine = 0; $queue = 0; try { $mine = (int)$T()->where('assigned_to', auth()->id())->where('status', '!=', 'resolved')->count(); $queue = (int)Chat::humanScope($T()->whereNull('assigned_to'))->count(); } catch (\Throwable $e) {}
     $fu = 0; $fuDue = 0; $aiNow = 0;
-    try { if (Chat::fuReady()) { $fu = (int)DB::table('chat_threads')->whereNotNull('follow_up_at')->where('status', '!=', 'resolved')->count(); $fuDue = (int)DB::table('chat_threads')->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now())->where('status', '!=', 'resolved')->count(); } } catch (\Throwable $e) {}
-    try { $aiNow = (int)self::aiScope(DB::table('chat_threads'))->count(); } catch (\Throwable $e) {}
+    try { if (Chat::fuReady()) { $fu = (int)$T()->whereNotNull('follow_up_at')->where('status', '!=', 'resolved')->count(); $fuDue = (int)$T()->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now())->where('status', '!=', 'resolved')->count(); } } catch (\Throwable $e) {}
+    try { $aiNow = (int)self::aiScope($T())->count(); } catch (\Throwable $e) {}
     $wc = 0; $op = 0; $od = 0; $ro = 0;
-    try { $wc = (int)self::waitScope(DB::table('chat_threads'))->count(); $op = (int)self::ourScope(DB::table('chat_threads'))->count(); $od = (int)self::overdueScope(DB::table('chat_threads'))->count(); if (Chat::v3Ready()) $ro = (int)DB::table('chat_threads')->whereNotNull('reopened_at')->where('status', '!=', 'resolved')->count(); } catch (\Throwable $e) {}
+    try { $wc = (int)self::waitScope($T())->count(); $op = (int)self::ourScope($T())->count(); $od = (int)self::overdueScope($T())->count(); if (Chat::v3Ready()) $ro = (int)$T()->whereNotNull('reopened_at')->where('status', '!=', 'resolved')->count(); } catch (\Throwable $e) {}
     return response()->json(['missed_calls'=>count(\App\Support\WaCalls::missedByPhone()), 'follow'=>$fu, 'follow_due'=>$fuDue, 'wait_cust'=>$wc, 'our_pending'=>$op, 'overdue'=>$od, 'reopened'=>$ro, 'ai_now'=>$aiNow, 'mine'=>$mine, 'queue'=>$queue, 'me_id'=>(int)auth()->id(), 'threads'=>$cards, 'unread'=>$unread, 'order_requests'=>$orq, 'human'=>$hum, 'reports'=>$rep, 'ai_handled'=>max(0, $unread - $hum), 'svc'=>$svc, 'share'=>$share]);
   }
 
