@@ -892,6 +892,7 @@ database/migrations/2026_11_08_000200_staff_app_api.php
 resources/views/staff_app.blade.php
 database/migrations/2026_11_08_000300_chat_order_requests.php
 app/Support/AiMemory.php
+app/Support/AiMask.php
 app/Support/OrderIntent.php
 app/Support/OpcacheGuard.php
 database/migrations/2026_11_08_000600_order_intent_backfill.php
@@ -1002,6 +1003,7 @@ app/Support/OrderCancelNotice.php
 resources/views/cancel_reason_js.blade.php
 database/migrations/2026_11_10_110000_order_cancel_notices.php
 resources/views/ai_keywords.blade.php
+resources/views/ai_review.blade.php
 resources/views/chat_auto.blade.php
 resources/views/chat_unanswered.blade.php
 resources/views/category_margin.blade.php
@@ -2028,4 +2030,6 @@ database/migrations/2026_11_28_230000_chat_inbox_v3.php
 database/migrations/2026_11_30_040000_chat_closed_at.php
 database/migrations/2026_11_30_060000_ai_kb_master.php
 database/migrations/2026_11_30_070000_ai_learned_owner.php
+database/migrations/2026_11_30_080000_ai_learn_review.php
+database/migrations/2026_11_30_090000_ai_kb_saved_address_rule.php
 app/Support/OrderConfirmReply.php

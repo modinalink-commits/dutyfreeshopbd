@@ -726,6 +726,7 @@ class Chat {
         }
       } catch (\Throwable $e) {}
       if (AiAgent::on()) {
+        try { if (Sms::secret('ai_typing') !== '0') self::typing($t); } catch (\Throwable $e) {} // owner 30 Nov 2026: the customer sees "typing…" while the AI writes its answer (web dots, Messenger typing_on, WhatsApp typing indicator)
         $lastIn = $rows->last(); $txt = AiAgent::replyThread($tid, $hist, (int)$lastIn->id, (string)($lastIn->body !== '' ? $lastIn->body : ($lastIn->transcript ?? '')));
         if ($txt === null) goto legacy;
         // a hand-off pauses the AI on purpose; its own closing message must still reach the customer
@@ -755,6 +756,7 @@ class Chat {
       }
       legacy:
       if ($ext) return; // WhatsApp / Messenger are answered by the agent only (the legacy path cannot send through the platform)
+      try { if (Sms::secret('ai_typing') !== '0') self::typing($t); } catch (\Throwable $e) {}
       [$ok, $txt] = AiChat::reply($hist, "You are answering inside the live chat. If the customer wants a person, has a complaint, wants to change/cancel an order, or you are not sure, say a team member will reply shortly and give the phone/WhatsApp number. Do not claim to be human.\n", (string)($t->ai_lang ?? ''));
       if (!$ok) return;
       // a staff member may have replied while Claude was thinking

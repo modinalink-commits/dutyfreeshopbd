@@ -29,7 +29,7 @@ class AiChatController extends Controller {
       foreach (\Illuminate\Support\Facades\DB::table('chat_threads')->where('channel', 'web')->where('updated_at', '>=', now()->subDays(7))->whereNotNull('ai_detected')
         ->selectRaw("ai_detected as l, count(*) as n, sum(case when ai_paused then 1 else 0 end) as taken, sum(case when ai_lang is not null then 1 else 0 end) as fixed")->groupBy('ai_detected')->get() as $x) $lr[$x->l] = ['n'=>(int)$x->n, 'taken'=>(int)$x->taken, 'fixed'=>(int)$x->fixed];
     } catch (\Throwable $e) {}
-    return view('ai_chat', ['langRows'=>$lr, 'hasKey'=>(bool)Sms::secret('ai_key'), 'on'=>Sms::secret('ai_enabled') === '1', 'model'=>AiChat::model(), 'today'=>(int)Cache::get('ai.n.'.now()->format('Ymd'), 0), 'agentTools'=>Sms::secret('ai_agent_tools') === '1', 'agentOrders'=>Sms::secret('ai_agent_orders') === '1', 'learnLast'=>\Illuminate\Support\Facades\Cache::get('ailearn.last'), 'learnQueued'=>(bool)\Illuminate\Support\Facades\Cache::get('ailearn.now'), 'learnOn'=>\App\Support\AiLearn::on(), 'learned'=>\App\Support\AiLearn::text(), 'kb'=>AiChat::kb(), 'kbCustom'=>trim((string)Sms::secret('ai_kb')) !== '', 'sched'=>\App\Support\AiSchedule::get(), 'schedNow'=>\App\Support\AiSchedule::activeNow()]);
+    return view('ai_chat', ['langRows'=>$lr, 'hasKey'=>(bool)Sms::secret('ai_key'), 'on'=>Sms::secret('ai_enabled') === '1', 'model'=>AiChat::model(), 'today'=>(int)Cache::get('ai.n.'.now()->format('Ymd'), 0), 'agentTools'=>Sms::secret('ai_agent_tools') === '1', 'agentOrders'=>Sms::secret('ai_agent_orders') === '1', 'learnLast'=>\Illuminate\Support\Facades\Cache::get('ailearn.last'), 'learnQueued'=>(bool)\Illuminate\Support\Facades\Cache::get('ailearn.now'), 'learnOn'=>\App\Support\AiLearn::on(), 'learned'=>\App\Support\AiLearn::text(), 'kb'=>(function(){ $v = trim((string)Sms::secret('ai_kb')); if ($v !== '') return $v; $f = resource_path('ai/kb_default.txt'); return is_file($f) ? trim((string)file_get_contents($f)) : ''; })(), /* the box shows only the owner's own text: the FAQ / language / learned parts are added when the AI runs, so pressing Save no longer saves them twice */ 'learnPending'=>(function(){ try { return \App\Support\AiLearn::ready() ? (int)\Illuminate\Support\Facades\DB::table('ai_learn_candidates')->where('status', 'pending')->count() : null; } catch (\Throwable $e) { return null; } })(), 'kbCustom'=>trim((string)Sms::secret('ai_kb')) !== '', 'sched'=>\App\Support\AiSchedule::get(), 'schedNow'=>\App\Support\AiSchedule::activeNow()]);
   }
   private function audit(Request $r, string $a, string $sub): void { try { \Illuminate\Support\Facades\DB::table('audit_logs')->insert(['user_id'=>auth()->id(),'user_name'=>auth()->user()->name,'action'=>$a,'subject'=>$sub,'ip'=>$r->ip(),'created_at'=>now(),'updated_at'=>now()]); } catch (\Throwable $e) {} }
   /** Rewrites the knowledge base text in a warmer, better-designed layout without changing any fact or rule. Returns a draft only; nothing is saved until the owner presses Save. */
@@ -49,7 +49,7 @@ class AiChatController extends Controller {
     $d = $r->validate(['kb'=>'nullable|string|max:60000']);
     $v = trim((string)($d['kb'] ?? ''));
     Sms::setSecret('ai_kb', $r->boolean('reset') ? null : ($v === '' ? null : $v));
-    Cache::forget('ai.facts3'); Cache::forget('ai.facts2');
+    Cache::forget('ai.facts4'); Cache::forget('ai.facts3'); Cache::forget('ai.facts2');
     $this->audit($r, 'ai.kb', 'AI knowledge base saved');
     return back()->with('ok', 'Knowledge base saved. The AI uses it within a minute.');
   }
@@ -57,11 +57,46 @@ class AiChatController extends Controller {
   public function learned(Request $r) {
     $a = (string)$r->input('act');
     if ($a === 'run') { if (!Sms::secret('ai_key')) return back()->with('ok', 'No API key.'); \Illuminate\Support\Facades\Cache::put('ailearn.now', 180, 3600); $this->audit($r, 'ai.learn', 'AI learn run now (180 days)'); return back()->with('ok', 'শেখা শুরু হবে ১-২ মিনিটে (গত ১৮০ দিনের চ্যাট)। পরে পেজটি রিফ্রেশ করুন।'); }
-    if ($a === 'clear') { Sms::setSecret('ai_kb_learned', null); \Illuminate\Support\Facades\Cache::forget('ai.facts4'); $this->audit($r, 'ai.learn', 'AI learned notes cleared'); return back()->with('ok', 'Learned notes cleared.'); }
+    if ($a === 'clear') { \App\Support\AiLearn::snapshot('Cleared by hand', auth()->user()->name ?? null); Sms::setSecret('ai_kb_learned', null); \Illuminate\Support\Facades\Cache::forget('ai.facts4'); $this->audit($r, 'ai.learn', 'AI learned notes cleared'); return back()->with('ok', 'Learned notes cleared.'); }
     Sms::setSecret('ai_learn_on', $r->boolean('on') ? '1' : '0');
-    if ($r->has('learned')) Sms::setSecret('ai_kb_learned', trim((string)$r->input('learned')) ?: null);
+    if ($r->has('learned') && trim((string)$r->input('learned')) !== \App\Support\AiLearn::text()) { \App\Support\AiLearn::snapshot('Edited by hand', auth()->user()->name ?? null); Sms::setSecret('ai_kb_learned', trim((string)$r->input('learned')) ?: null); }
     \Illuminate\Support\Facades\Cache::forget('ai.facts4'); $this->audit($r, 'ai.learn', 'AI learned notes saved');
     return back()->with('ok', 'Saved.');
+  }
+  /** Review queue (AI Memory v2): what the AI proposes to learn waits here until a person approves, edits or rejects it. */
+  public function review(Request $r) {
+    $L = \App\Support\AiLearn::class; $D = \Illuminate\Support\Facades\DB::class;
+    if (!$L::ready()) return view('ai_review', ['ready'=>false, 'pending'=>collect(), 'decided'=>collect(), 'versions'=>collect(), 'runs'=>collect(), 'live'=>count($L::lines()), 'hour'=>$L::hour()]);
+    return view('ai_review', ['ready'=>true, 'live'=>count($L::lines()), 'hour'=>$L::hour(),
+      'pending'=>$D::table('ai_learn_candidates')->where('status', 'pending')->orderByDesc('threads')->orderByDesc('id')->limit(300)->get(),
+      'decided'=>$D::table('ai_learn_candidates')->where('status', '!=', 'pending')->orderByDesc('decided_at')->limit(60)->get(),
+      'versions'=>$D::table('ai_learn_versions')->orderByDesc('id')->limit(30)->get(['id', 'reason', 'by', 'lines', 'created_at']),
+      'runs'=>$D::table('ai_learn_runs')->orderByDesc('id')->limit(14)->get()]);
+  }
+  public function reviewAct(Request $r) {
+    $L = \App\Support\AiLearn::class; $D = \Illuminate\Support\Facades\DB::class; if (!$L::ready()) return back()->with('bad', 'The review tables are not ready yet.');
+    $d = $r->validate(['act'=>'required|in:approve,reject,approve_all,restore,hour', 'id'=>'nullable|integer', 'line'=>'nullable|string|max:300', 'hour'=>'nullable|integer|min:0|max:23']);
+    $me = auth()->user()->name ?? 'staff';
+    if ($d['act'] === 'hour') { Sms::setSecret('ai_learn_hour', (string)(int)($d['hour'] ?? 3)); $this->audit($r, 'ai.learn', 'AI learn hour set to '.(int)($d['hour'] ?? 3).':00 Dhaka'); return back()->with('ok', 'Saved.'); }
+    if ($d['act'] === 'restore') {
+      $v = $D::table('ai_learn_versions')->find((int)($d['id'] ?? 0)); if (!$v) return back()->with('bad', 'Version not found.');
+      $L::snapshot('Before restoring version #'.$v->id, $me); Sms::setSecret('ai_kb_learned', trim((string)$v->body) ?: null); Cache::forget('ai.facts4');
+      $this->audit($r, 'ai.learn', 'AI learned list restored to version #'.$v->id); return back()->with('ok', 'The learned list was restored to version #'.$v->id.'.');
+    }
+    if ($d['act'] === 'approve_all') {
+      $rows = $D::table('ai_learn_candidates')->where('status', 'pending')->orderBy('id')->limit(300)->get(); $ok = [];
+      foreach ($rows as $c) { if ($L::cleanLine($c->line) !== null) $ok[] = $c; }
+      $n = $L::publish(array_map(fn($c) => $c->line, $ok), 'Approved '.count($ok).' lines from the review queue', $me);
+      $D::table('ai_learn_candidates')->whereIn('id', array_map(fn($c) => $c->id, $ok))->update(['status'=>'approved', 'decided_by'=>$me, 'decided_at'=>now(), 'updated_at'=>now()]);
+      $this->audit($r, 'ai.learn', 'Review queue: '.count($ok).' lines approved ('.$n.' added to the live list)'); return back()->with('ok', count($ok).' lines approved.');
+    }
+    $c = $D::table('ai_learn_candidates')->find((int)($d['id'] ?? 0)); if (!$c) return back()->with('bad', 'Line not found.');
+    if ($d['act'] === 'reject') { $D::table('ai_learn_candidates')->where('id', $c->id)->update(['status'=>'rejected', 'decided_by'=>$me, 'decided_at'=>now(), 'updated_at'=>now()]); $this->audit($r, 'ai.learn', 'Review queue: line #'.$c->id.' rejected'); return back()->with('ok', 'Rejected.'); }
+    $line = trim((string)($d['line'] ?? '')) ?: $c->line; $clean = $L::cleanLine($line);
+    if ($clean === null) return back()->with('bad', 'This line cannot be approved: it must start with "প্রশ্ন:" or "শব্দ:" and hold no number, link, address or personal detail.');
+    $L::publish([$clean], 'Approved line #'.$c->id, $me);
+    $D::table('ai_learn_candidates')->where('id', $c->id)->update(['status'=>$clean === $c->line ? 'approved' : 'edited', 'line'=>$clean, 'decided_by'=>$me, 'decided_at'=>now(), 'updated_at'=>now()]);
+    $this->audit($r, 'ai.learn', 'Review queue: line #'.$c->id.' approved'); return back()->with('ok', 'Approved. The AI uses it within a minute.');
   }
   /** One-click ON/OFF switch from the top panel; changes exactly one setting and logs it. */
   public function toggle(Request $r) {

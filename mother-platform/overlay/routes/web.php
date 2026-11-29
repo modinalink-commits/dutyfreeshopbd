@@ -289,6 +289,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::post('/ai-chat/kb', [\App\Http\Controllers\AiChatController::class,'saveKb']);
   Route::post('/ai-chat/learned', [\App\Http\Controllers\AiChatController::class,'learned']);
   Route::get('/ai-chat/keywords', [\App\Http\Controllers\AiChatController::class,'keywords']);
+  Route::get('/ai-chat/review', [\App\Http\Controllers\AiChatController::class,'review']); Route::post('/ai-chat/review', [\App\Http\Controllers\AiChatController::class,'reviewAct'])->middleware('throttle:120,1');
   Route::post('/ai-chat/kb-beautify', [\App\Http\Controllers\AiChatController::class,'beautifyKb'])->middleware('throttle:6,1');
   Route::get('/call-center/my-status', [\App\Http\Controllers\CallCenterController::class,'myStatus']);
   Route::post('/call-center/my-status', [\App\Http\Controllers\CallCenterController::class,'setStatus']);
