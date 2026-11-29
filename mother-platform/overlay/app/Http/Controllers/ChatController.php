@@ -13,6 +13,9 @@ class ChatController extends Controller {
   public function inbox() { return view('chat_inbox', ['statuses'=>self::STATUSES]); }
 
   /** "Our Action Pending": the customer is waiting and the next move is a person's (hand-off, needs a person, held by someone, or a request only a person can handle). */
+    /** Waiting for Customer: we have answered (or the status says waiting) and the customer owes the next message. Same rule as the board column. */
+    public static function waitScope($q) { return $q->where('status', '!=', 'resolved')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->where(fn($w) => $w->where('status', 'waiting')->orWhereNotNull('last_successful_agent_reply_at')); }
+
   public static function ourScope($q) {
     return $q->where('status', '!=', 'resolved')->where('awaiting_reply', true)->where(function ($w) {
       $w->where('needs_human', true)->orWhereNotNull('handoff_at')->orWhereNotNull('assigned_to')->orWhereIn('intent', ['complaint', 'refund', 'cancel', 'change_order', 'human_request', 'payment']);
@@ -41,7 +44,7 @@ class ChatController extends Controller {
     elseif ($f === 'human') Chat::humanScope($q);
     elseif ($f === 'followup') { if (Chat::fuReady()) $q->whereNotNull('follow_up_at'); else $q->whereRaw('1 = 0'); }
     elseif ($f === 'aih') self::aiScope($q);
-    elseif ($f === 'waitcust') $q->where('status', 'waiting')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false)); // we answered; the next move is the customer's
+    elseif ($f === 'waitcust') self::waitScope($q); // we answered; the next move is the customer's
     elseif ($f === 'ourpending') self::ourScope($q); // the next move is ours: a person must answer
     elseif ($f === 'overdue') self::overdueScope($q);
     elseif ($f === 'reopened') { if (Chat::v3Ready()) $q->whereNotNull('reopened_at'); else $q->whereRaw('1 = 0'); }
@@ -87,7 +90,7 @@ class ChatController extends Controller {
     try { if (Chat::fuReady()) { $fu = (int)DB::table('chat_threads')->whereNotNull('follow_up_at')->where('status', '!=', 'resolved')->count(); $fuDue = (int)DB::table('chat_threads')->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now())->where('status', '!=', 'resolved')->count(); } } catch (\Throwable $e) {}
     try { $aiNow = (int)self::aiScope(DB::table('chat_threads'))->count(); } catch (\Throwable $e) {}
     $wc = 0; $op = 0; $od = 0; $ro = 0;
-    try { $wc = (int)DB::table('chat_threads')->where('status', 'waiting')->where(fn($w) => $w->whereNull('awaiting_reply')->orWhere('awaiting_reply', false))->count(); $op = (int)self::ourScope(DB::table('chat_threads'))->count(); $od = (int)self::overdueScope(DB::table('chat_threads'))->count(); if (Chat::v3Ready()) $ro = (int)DB::table('chat_threads')->whereNotNull('reopened_at')->where('status', '!=', 'resolved')->count(); } catch (\Throwable $e) {}
+    try { $wc = (int)self::waitScope(DB::table('chat_threads'))->count(); $op = (int)self::ourScope(DB::table('chat_threads'))->count(); $od = (int)self::overdueScope(DB::table('chat_threads'))->count(); if (Chat::v3Ready()) $ro = (int)DB::table('chat_threads')->whereNotNull('reopened_at')->where('status', '!=', 'resolved')->count(); } catch (\Throwable $e) {}
     return response()->json(['missed_calls'=>count(\App\Support\WaCalls::missedByPhone()), 'follow'=>$fu, 'follow_due'=>$fuDue, 'wait_cust'=>$wc, 'our_pending'=>$op, 'overdue'=>$od, 'reopened'=>$ro, 'ai_now'=>$aiNow, 'mine'=>$mine, 'queue'=>$queue, 'me_id'=>(int)auth()->id(), 'threads'=>$cards, 'unread'=>$unread, 'order_requests'=>$orq, 'human'=>$hum, 'reports'=>$rep, 'ai_handled'=>max(0, $unread - $hum), 'svc'=>$svc, 'share'=>$share]);
   }
 
