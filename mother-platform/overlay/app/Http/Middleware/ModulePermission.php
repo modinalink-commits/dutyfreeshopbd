@@ -29,7 +29,7 @@ class ModulePermission {
     if (str_starts_with($p, 'ai-brief-builder')) return 'orders'; // AI Brief Builder: drafts only; staff who work on orders may use it (40 AI runs per person per day)
     if (str_starts_with($p, 'push')) return 'marketing';
     if (str_starts_with($p, 'chat-settings')) return 'settings';
-    if (preg_match('#^chat(/|$)#', $p)) return 'orders';
+    if (preg_match('#^chat(-report)?(/|$)#', $p)) return 'orders';
     if (preg_match('#^call-center/(account|extensions)#', $p)) return 'settings'; // SIP server + per-user extension passwords: settings-level only
     if (str_starts_with($p, 'call-center')) return 'orders';
     if (str_starts_with($p, 'address-check')) return 'orders'; // unclear delivery addresses: whoever works on orders

@@ -33,11 +33,18 @@ class ChatComments {
   private static function done(int $id, string $status, ?string $reply = null, ?string $note = null): void {
     DB::table('chat_comments')->where('id', $id)->update(['status' => $status, 'reply_text' => $reply, 'note' => $note ? mb_substr($note, 0, 200) : null, 'replied_at' => $status === 'replied' ? now() : null, 'updated_at' => now()]);
   }
-  private static function postText(string $postId, string $tok): string {
+  private static function postText(string $postId, string $tok, string $channel = 'facebook'): string {
     if ($postId === '') return '';
-    return (string)Cache::remember('cc.post2.' . md5($postId), 86400, function () use ($postId, $tok) {
-      try { $r = Http::timeout(8)->get(Chat::API . '/' . $postId, ['fields' => 'message', 'access_token' => $tok]); return $r->ok() ? mb_substr(trim((string)$r->json('message')), 0, 3000) : ''; } catch (\Throwable $e) { return ''; }
+    $ig = $channel === 'instagram'; // an Instagram post keeps its words in "caption"
+    return (string)Cache::remember('cc.post2.' . ($ig ? 'ig.' : '') . md5($postId), 86400, function () use ($postId, $tok, $ig) {
+      try { $r = Http::timeout(8)->get(Chat::API . '/' . $postId, ['fields' => $ig ? 'caption' : 'message', 'access_token' => $tok]); return $r->ok() ? mb_substr(trim((string)$r->json($ig ? 'caption' : 'message')), 0, 3000) : ''; } catch (\Throwable $e) { return ''; }
     });
+  }
+  /** Instagram webhook "comments" change -> the same stored row as a Facebook comment. Owner 30 Nov 2026: Instagram comments are answered like Facebook ones (same rules, same wording, nothing about tobacco in public). */
+  public static function ingestInstagram(string $igId, array $v): ?int {
+    $cid = (string)($v['id'] ?? ''); if ($cid === '' || $igId === '') return null;
+    $un = (string)($v['from']['username'] ?? '');
+    return self::ingest($igId, ['item' => 'comment', 'verb' => 'add', 'comment_id' => $cid, 'message' => (string)($v['text'] ?? ''), 'from' => ['id' => (string)($v['from']['id'] ?? ''), 'name' => $un], 'post_id' => (string)($v['media']['id'] ?? ''), 'parent_id' => (string)($v['parent_id'] ?? '')], 'instagram');
   }
   const VARIANTS = ['{n}বিস্তারিত জানতে আমাদের ইনবক্সে আসুন, ধন্যবাদ। 🙏', '{n}দাম ও বিস্তারিত জানতে ইনবক্সে মেসেজ করুন, ধন্যবাদ। 🙏', '{n}আমাদের ইনবক্সে মেসেজ দিন, সব তথ্য সেখানে জানিয়ে দেব। ধন্যবাদ। 🙏', '{n}ইনবক্সে আসুন, বিস্তারিত সেখানেই জানাব। ধন্যবাদ। 🙏', '{n}পণ্যের বিস্তারিত জানতে ইনবক্সে আসুন, ধন্যবাদ। 🙏'];
   /**
@@ -120,9 +127,9 @@ class ChatComments {
   private static function privateMessage(object $c, string $tok, string $nm, string $intent = 'other', string $link = ''): string {
     try {
       $m = self::inboxText($nm, $intent, $link) . ContactNotice::line();
-      $r = Http::timeout(15)->withToken($tok)->post(Chat::API . '/' . $c->comment_id . '/private_replies', ['message' => $m]);
-      if ($r->ok()) return 'inbox message sent';
-      $e1 = mb_substr((string)($r->json('error.message') ?? $r->status()), 0, 70);
+      $r = $c->channel === 'instagram' ? null : Http::timeout(15)->withToken($tok)->post(Chat::API . '/' . $c->comment_id . '/private_replies', ['message' => $m]);
+      if ($r && $r->ok()) return 'inbox message sent';
+      $e1 = $r ? mb_substr((string)($r->json('error.message') ?? $r->status()), 0, 70) : 'instagram';
       // Fallback: Meta's current Send API way of a private reply to a comment (POST /{page-id}/messages with recipient.comment_id).
       $r2 = Http::timeout(15)->withToken($tok)->post(Chat::API . '/' . $c->page_ref . '/messages', ['recipient' => ['comment_id' => $c->comment_id], 'message' => ['text' => $m], 'messaging_type' => 'RESPONSE']);
       if ($r2->ok()) return 'inbox message sent (send api)';
@@ -140,7 +147,7 @@ class ChatComments {
       foreach ($pages as $pg) { if (Cache::has('cc.bf.' . $pg->page_id)) continue; self::backfillPage((string)$pg->page_id); $did = true; break; } // one Page per cycle
       // Recurring poll (owner 15 Nov 2026: ad comments must be answered): every Page is re-read about every 2 minutes for the last 2 days, one Page per cycle, so ad (dark) post comments - which the webhook does not deliver - are picked up too.
       if (!$did) foreach ($pages as $pg) { if (Cache::add('cc.poll.' . $pg->page_id, 1, 120)) { self::backfillPage((string)$pg->page_id, 2, false); break; } }
-      foreach (DB::table('chat_comments')->where('channel', 'facebook')->where('status', 'new')->orderBy('id')->limit(3)->pluck('id') as $id) self::reply((int)$id);
+      foreach (DB::table('chat_comments')->whereIn('channel', ['facebook', 'instagram'])->where('status', 'new')->orderBy('id')->limit(3)->pluck('id') as $id) self::reply((int)$id);
     } catch (\Throwable $e) { report($e); }
   }
   /** $record=true: the one-time 14-day read (result kept in 'cc.bf.<page>'). $record=false: the light recurring poll (see tick()), result kept in 'cc.poll.last.<page>' and it never blocks a later poll. */
@@ -186,10 +193,10 @@ class ChatComments {
       if ($mod !== null && $mod[0] === 'delete') { self::remove($id, $mod[1]); return; }
       if ($mod !== null) { self::done($id, 'skipped', null, 'review: ' . $mod[1]); return; } // doubtful: kept for staff, not deleted, not answered
       $first = trim((string)preg_split('/\s+/u', trim((string)$c->from_name))[0]); $nm = $first !== '' && mb_strlen($first) <= 20 ? $first : '';
-      $pt = self::postText((string)$c->post_id, $tok); $link = self::isSmoke($msg . ' ' . $pt) ? '' : self::linkIn($pt);
+      $pt = self::postText((string)$c->post_id, $tok, (string)$c->channel); $link = self::isSmoke($msg . ' ' . $pt) ? '' : self::linkIn($pt);
       [$intent, $text] = self::replyText($msg, $nm, (string)$c->comment_id, $pt, $link);
       $text .= ContactNotice::line(); // owner 17 Nov 2026: new hotline / WhatsApp line for one month
-      $r = Http::timeout(15)->asForm()->post(Chat::API . '/' . $c->comment_id . '/comments?access_token=' . urlencode($tok), ['message' => $text]);
+      $r = Http::timeout(15)->asForm()->post(Chat::API . '/' . $c->comment_id . ($c->channel === 'instagram' ? '/replies' : '/comments') . '?access_token=' . urlencode($tok), ['message' => $text]);
       if ($r->ok()) {
         // Praise gets a thank-you only; every question / order / complaint also gets the one inbox message. A complaint is flagged for the representative.
         $note = $intent === 'praise' ? 'thanks (no inbox message)' : self::privateMessage($c, $tok, $nm, $intent, $link);

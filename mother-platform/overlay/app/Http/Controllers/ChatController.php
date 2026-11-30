@@ -830,6 +830,8 @@ class ChatController extends Controller {
           $ch = $obj === 'page' ? 'facebook' : 'instagram';
           // public comments on our Page posts (needs the Page's "feed" subscription): stored always, answered by the AI only when switched on in Chat Settings
           if ($obj === 'page') foreach ($e['changes'] ?? [] as $chg) { if (($chg['field'] ?? '') !== 'feed') continue; $ccid = \App\Support\ChatComments::ingest((string)($e['id'] ?? ''), (array)($chg['value'] ?? [])); if ($ccid && \App\Support\ChatComments::on()) app()->terminating(fn() => \App\Support\ChatComments::reply($ccid)); }
+          // Instagram comments on our posts (owner 30 Nov 2026): same store and same AI answer as Facebook comments
+          if ($obj === 'instagram') foreach ($e['changes'] ?? [] as $chg) { if (($chg['field'] ?? '') !== 'comments') continue; $iccid = \App\Support\ChatComments::ingestInstagram((string)($e['id'] ?? ''), (array)($chg['value'] ?? [])); if ($iccid && \App\Support\ChatComments::on()) app()->terminating(fn() => \App\Support\ChatComments::reply($iccid)); }
           foreach ($e['messaging'] ?? [] as $m) {
             if (!empty($m['message']['is_echo'])) { // a staff member answered from the Page inbox app: that counts as a human reply (our own API sends carry our app id and are ignored)
               $aid = (string)($m['message']['app_id'] ?? '');

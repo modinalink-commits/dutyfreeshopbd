@@ -2034,6 +2034,8 @@ database/migrations/2026_11_30_080000_ai_learn_review.php
 database/migrations/2026_11_30_090000_ai_kb_saved_address_rule.php
 app/Support/OrderConfirmReply.php
 app/Http/Controllers/SocialLeadsController.php
+app/Http/Controllers/ChatReportController.php
 resources/views/social_leads.blade.php
+resources/views/chat_report.blade.php
 database/migrations/2026_11_30_100000_chat_lead_email.php
 database/migrations/2026_11_30_110000_wa_confirm_approve_backfill.php
