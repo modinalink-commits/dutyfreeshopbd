@@ -790,7 +790,7 @@ class Chat {
     $tok = self::pageTok($ch, $ref); if (!$tok) return [];
     try {
       $r = Http::timeout(4)->get(self::API.'/'.$id, ['fields'=>$ch === 'instagram' ? 'name,username,profile_pic' : 'name,first_name,last_name,profile_pic', 'access_token'=>$tok]);
-      if (!$r->ok()) return [];
+      if (!$r->ok()) { try { $er = $r->json('error') ?: []; \Log::warning('chat.profile.failed', ['ch'=>$ch, 'http'=>$r->status(), 'code'=>$er['code'] ?? null, 'sub'=>$er['error_subcode'] ?? null, 'msg'=>mb_substr((string)($er['message'] ?? ''), 0, 200), 'page_ref'=>$ref]); } catch (\Throwable $e) {} return []; }
       $j = $r->json();
       $n = $j['name'] ?? trim(($j['first_name'] ?? '').' '.($j['last_name'] ?? ''));
       return ['name'=>$n ?: null, 'username'=>$j['username'] ?? null, 'avatar'=>$j['profile_pic'] ?? null];
