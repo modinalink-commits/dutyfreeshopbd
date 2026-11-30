@@ -100,7 +100,7 @@ class PastReturn {
           }
           if ($w['packets'] > 0 && $l['twin']) {
             Procure::stock((int)$l['twin']->id, $w['packets'], 'order-return', $ref, false); Costing::sync((int)$l['twin']->id);
-            DB::table('products')->where('id', $l['twin']->id)->update(['stock_status' => 'in_stock', 'updated_at' => $now]);
+            DB::table('products')->where('id', $l['twin']->id)->update(['stock_status' => 'in_stock', 'updated_at' => $now]); try { \App\Support\SinglePacket::publishReady((int)$l['twin']->id); } catch (\Throwable $e) { report($e); }
             $bits[] = '+'.$w['packets'].' loose packets to Single Packet stock';
           }
           if ($w['damaged'] > 0) $bits[] = $w['damaged'].' damaged (not added to stock)';

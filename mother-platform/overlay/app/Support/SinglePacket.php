@@ -64,8 +64,25 @@ class SinglePacket {
   public static function followParents(): int {
     if (!self::ready()) return 0; $n = 0;
     try {
-      $rows = DB::select("select p.id from products t join products p on p.id = t.parent_product_id where t.parent_product_id is not null and (t.price is distinct from ceil(p.price / ".self::SIZE.".0) or round(coalesce(t.cost,0)::numeric, 2) <> round((coalesce(p.cost,0) / ".self::SIZE.".0)::numeric, 2) or t.offer_price is distinct from ceil(p.offer_price / ".self::SIZE.".0) or t.compare_price is distinct from ceil(p.compare_price / ".self::SIZE.".0) or t.name <> left('".self::PREFIX."' || p.name, 200)) limit 200");
+      $rows = DB::select("select p.id from products t join products p on p.id = t.parent_product_id where t.parent_product_id is not null and (t.price is distinct from ceil(p.price / ".self::SIZE.".0) or round(coalesce(t.cost,0)::numeric, 2) <> round((coalesce(p.cost,0) / ".self::SIZE.".0)::numeric, 2) or t.offer_price is distinct from ceil(p.offer_price / ".self::SIZE.".0) or t.compare_price is distinct from ceil(p.compare_price / ".self::SIZE.".0) or t.name <> left('".self::PREFIX."' || p.name, 200) or coalesce(t.image, '') <> coalesce(p.image, '')) limit 200");
       foreach ($rows as $r) { try { DB::transaction(fn() => self::sync((int)$r->id, null)); $n++; } catch (\Throwable $e) { report($e); } }
+    } catch (\Throwable $e) { report($e); }
+    return $n;
+  }
+
+  /** Owner rule 15 Nov 2026: a Single Packet with stock publishes itself. The database trigger (products_stock_publish) only publishes when the twin ITSELF has a picture, and a carton's picture can arrive after its twin was made (AI product image), so a stocked twin stayed hidden. This copies the carton's picture to a twin that has none, then publishes every stocked, priced, unlocked twin. A twin whose carton has no picture at all stays hidden (nothing to show). Called by the worker every minute and straight after a past-return stock-in. Returns how many were published. */
+  public static function publishReady(?int $id = null): int {
+    if (!self::ready()) return 0; $n = 0;
+    try {
+      $q = DB::table('products as t')->join('products as p', 'p.id', '=', 't.parent_product_id')->where('t.published', false)->where('t.stock', '>', 0)->where('t.price', '>', 0);
+      if (in_array('manual_unpublish_lock', self::cols(), true)) $q->where(fn($w) => $w->whereNull('t.manual_unpublish_lock')->orWhere('t.manual_unpublish_lock', false));
+      if ($id) $q->where('t.id', $id);
+      foreach ($q->limit(100)->get(['t.id', 't.image as timg', 'p.id as pid', 'p.image as pimg']) as $r) {
+        $img = trim((string)$r->timg);
+        if ($img === '') { $img = trim((string)$r->pimg); if ($img === '' && Schema::hasTable('product_images')) $img = trim((string)DB::table('product_images')->where('product_id', $r->pid)->orderBy('position')->value('path')); }
+        if ($img === '') continue;
+        DB::table('products')->where('id', $r->id)->update(['image' => $img, 'published' => true, 'updated_at' => now()]); $n++;
+      }
     } catch (\Throwable $e) { report($e); }
     return $n;
   }
