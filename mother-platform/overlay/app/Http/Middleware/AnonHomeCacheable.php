@@ -13,7 +13,7 @@ class AnonHomeCacheable {
     $res = $next($r);
     try {
       if ($r->isMethod('GET') && $r->getPathInfo() === '/' && !$r->query() && $res->getStatusCode() === 200 && !$r->ajax()
-        && !$r->cookies->has('dfa') && !$r->cookies->has('dfref') && !$r->cookies->has((string) config('session.cookie')) && !$r->cookies->has('XSRF-TOKEN')
+        && !$r->cookies->has('dfa') && !$r->cookies->has('dfref') && !$r->cookies->has('channelpreview') && !$r->cookies->has('chpv') && !\App\Support\ChannelScope::cur() && !$r->cookies->has((string) config('session.cookie')) && !$r->cookies->has('XSRF-TOKEN')
         && !preg_match('/^\/?(admin|marine|supplier)/i', ltrim($r->getPathInfo(), '/')) && isset($res->headers)) {
         foreach ($res->headers->getCookies() as $c) $res->headers->removeCookie($c->getName(), $c->getPath(), $c->getDomain());
         $res->headers->set('Cache-Control', 'public, max-age=0, s-maxage=60');
