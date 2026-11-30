@@ -76,6 +76,7 @@ class Chat {
       if ($t->phone && empty($t->customer_id) && ($c3 = DB::table('customers')->where('phone', $t->phone)->orderBy('id')->value('id'))) { DB::table('chat_threads')->where('id', $t->id)->update(['customer_id'=>$c3]); $t->customer_id = $c3; }
       if ($body !== '' && property_exists($t, 'email') && empty($t->email) && preg_match('/[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/', $body, $em) && filter_var($em[0], FILTER_VALIDATE_EMAIL)) { DB::table('chat_threads')->where('id', $t->id)->update(['email'=>mb_strtolower(mb_substr($em[0], 0, 160))]); $t->email = mb_strtolower($em[0]); }
     } catch (\Throwable $e) {}
+    try { ChatLead::onMessage($t, (string)$body); $t = DB::table('chat_threads')->find($t->id) ?: $t; } catch (\Throwable $e) {}
     // ext_id is unique: when the platform delivers the same event twice at the same moment, only the first insert succeeds and the second is dropped here (no second answer).
     $ins = DB::table('chat_messages')->insertOrIgnore(['thread_id'=>$t->id, 'dir'=>'in', 'kind'=>$att ? 'file' : 'text', 'body'=>mb_substr($body, 0, 4000), 'attachment_url'=>$att,
       'attachment_type'=>$att ? ($meta['att_type'] ?? 'image') : null, 'ext_id'=>$mid, 'created_at'=>now(), 'updated_at'=>now()]);
@@ -788,7 +789,7 @@ class Chat {
   public static function profile(string $ch, string $id, ?string $ref = null): array {
     $tok = self::pageTok($ch, $ref); if (!$tok) return [];
     try {
-      $r = Http::timeout(4)->get(self::API.'/'.$id, ['fields'=>$ch === 'instagram' ? 'name,username,profile_pic' : 'first_name,last_name,profile_pic', 'access_token'=>$tok]);
+      $r = Http::timeout(4)->get(self::API.'/'.$id, ['fields'=>$ch === 'instagram' ? 'name,username,profile_pic' : 'name,first_name,last_name,profile_pic', 'access_token'=>$tok]);
       if (!$r->ok()) return [];
       $j = $r->json();
       $n = $j['name'] ?? trim(($j['first_name'] ?? '').' '.($j['last_name'] ?? ''));

@@ -60,6 +60,7 @@ class MotherPushWorker extends Command
     try { if (\App\Support\AutoHeal::begin('campaigns')) { $this->campaigns(); } } catch (\Throwable $e) { $this->error('campaigns: ' . $e->getMessage()); \App\Support\LiveBoard::fail('campaigns', $e); }
     try { if (\App\Support\AutoHeal::begin('wacalls')) { \App\Support\WaCalls::tick(); } } catch (\Throwable $e) { $this->error('wacalls: ' . $e->getMessage()); \App\Support\LiveBoard::fail('wacalls', $e); }
     try { if (\App\Support\AutoHeal::begin('warec')) { \App\Support\WaRec::tick(); } } catch (\Throwable $e) { $this->error('warec: ' . $e->getMessage()); \App\Support\LiveBoard::fail('warec', $e); }
+    try { if (\App\Support\AutoHeal::begin('chatleads')) { \App\Support\ChatLead::backfill(15); } } catch (\Throwable $e) { $this->error('chatleads: ' . $e->getMessage()); \App\Support\LiveBoard::fail('chatleads', $e); }
     try { if (\App\Support\AutoHeal::begin('fbcomments')) { \App\Support\ChatComments::tick(); } } catch (\Throwable $e) { $this->error('fbcomments: ' . $e->getMessage()); \App\Support\LiveBoard::fail('fbcomments', $e); }
     try { if (\App\Support\AutoHeal::begin('email')) { \App\Support\Mailer::tick(); } } catch (\Throwable $e) { $this->error('email: ' . $e->getMessage()); \App\Support\LiveBoard::fail('email', $e); }
     try { if (\App\Support\AutoHeal::begin('sms-report')) { \App\Support\SmsGate::tick(); } } catch (\Throwable $e) { $this->error('sms-report: ' . $e->getMessage()); \App\Support\LiveBoard::fail('sms-report', $e); }
