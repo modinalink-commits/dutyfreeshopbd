@@ -853,7 +853,7 @@ class ChatController extends Controller {
             foreach ($msg['attachments'] ?? [] as $a) if (!empty($a['payload']['url'])) { $att = $a['payload']['url']; $atype = in_array($a['type'] ?? '', ['audio', 'video', 'image', 'file'], true) ? $a['type'] : 'image'; break; }
             if ($att && $atype === 'audio') $att = Chat::mirrorAudio($att) ?: $att;
             if ($att && $atype === 'image') $att = Chat::mirrorImage($att) ?: $att;
-            $body = (string)($msg['text'] ?? ''); if ($body === '' && !$att) $body = '[unsupported message]';
+            $body = (string)($msg['text'] ?? ''); if ($body === '' && !$att) { $ut = (string)($msg['attachments'][0]['type'] ?? ''); $body = '[unsupported message' . ($ut !== '' ? ': ' . mb_substr(preg_replace('/[^a-z_]/i', '', $ut), 0, 20) : '') . ']'; \Log::info('chat.unsupported', ['ch'=>$ch, 'att_type'=>$ut, 'msg_keys'=>implode(',', array_slice(array_keys((array)$msg), 0, 10))]); } // keep the type (sticker, share, fallback...) so staff and developers can see what it was; no content is logged
             $th = Chat::ingest($ch, (string)$m['sender']['id'], null, $body, $att, $msg['mid'] ?? null, ['page_ref'=>(string)($e['id'] ?? ''), 'att_type'=>$atype]);
             if ($th && $att && $atype === 'audio' && ($vid = DB::table('chat_messages')->where('ext_id', $msg['mid'] ?? '-')->value('id'))) { $vid = (int)$vid; app()->terminating(fn() => Chat::transcribe($vid)); }
             if ($th && $att && $atype === 'image' && ($pid2 = DB::table('chat_messages')->where('ext_id', $msg['mid'] ?? '-')->value('id'))) { $pid2 = (int)$pid2; $ptid = (int)$th->id; app()->terminating(fn() => \App\Support\PayProof::scan($ptid, $pid2)); }
