@@ -1539,9 +1539,9 @@ e916236dd87599a4a3edd2b4938ba0ed735ab6e1 public/adimg/nov26-vip-15.jpg
 c7b0bce1b03012e15cfc2ec80dd1cdb4fb881511 public/adimg/reel-beauty.mp4
 92f5e0590bbceb2717163c9a8deba30ef22991b9 public/adimg/reel-food.mp4
 5b1438b8752a95a00c6339627ca7f8b26a3f4be2 public/adimg/reel-gadget.mp4
-d82c92e4cd0a701b4c6f02abff1fc752791692fc app/Support/LiveBoard.php
+000531055582c9914d48d8d74be9c73dfbde1716 app/Support/LiveBoard.php
 11aa93e0e761da8bc99bca09ad6b247189e9ea43 app/Http/Controllers/LiveBoardController.php
-2018b906d6981089f8c4c6bc0b6f9bd4a476935a resources/views/live_board.blade.php
+5ea5e4deb78b34cf25d7769079dc9ac8657b946a resources/views/live_board.blade.php
 99cf8b1fac79c0513b6858c00272bc361003b66c app/Support/AutoHeal.php
 fa6e30f0e5278d58d12e99a1bf73ff9b61596e2f public/live-board-avatar.jpg
 fa6e30f0e5278d58d12e99a1bf73ff9b61596e2f public/live-board-owner.jpg

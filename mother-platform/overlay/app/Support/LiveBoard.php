@@ -254,7 +254,7 @@ class LiveBoard {
 
   /** Whole board, cached 10 seconds so an always-open screen costs almost nothing. */
   public static function data(): array {
-    return Cache::remember('lb.data', 10, function () {
+    return Cache::remember('lb.data', 20, function () {
       try { AutoHeal::watchdog('web'); } catch (\Throwable $e) {} // an open board is one more watcher: stuck loops are un-stuck from here too
       $now = time(); $beat = null; try { $beat = DeployHealth::beatAge(); } catch (\Throwable $e) {}
       $cells = []; try { foreach (DeployHealth::light()['cells'] as $c) $cells[$c['key']] = $c; } catch (\Throwable $e) {}
