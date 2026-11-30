@@ -9,6 +9,7 @@
     $C = []; $P = []; $T = [];
     foreach ($rows as $p) {
       $top = $cats[$p->category_id] ?? null; if (!$top) continue;
+      \App\Support\ChannelScope::adjust($p); // 30 Nov 2026: show the channel's own price rule here too, so the store price equals the checkout price (checkout already applied it: 1,208 shown vs 1,268 quoted)
       $sub = trim((string)($p->sub ?? ''));
       $cid = $sub !== '' ? (string)\App\Support\Slugs::subSlug($sub) : (string)$top->slug; if ($cid === '') $cid = (string)$top->slug;
       $cname = $sub !== '' ? $sub : (string)$top->name;
