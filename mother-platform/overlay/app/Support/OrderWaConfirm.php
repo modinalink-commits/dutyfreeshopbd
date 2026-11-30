@@ -31,6 +31,14 @@ class OrderWaConfirm {
     } catch (\Throwable $e) { report($e); }
   }
 
+  /** Owner 30 Nov 2026: an order approved because the returning customer confirmed it on WhatsApp gets the same order-details message as any approved order (once per order). */
+  public static function onCustomerConfirmed(int $orderId): void {
+    try {
+      if (!self::ready() || self::cfg('enabled', '1') !== '1') return;
+      $id = self::create($orderId, 'SYSTEM', 1);
+      if ($id) app()->terminating(function () use ($id) { try { self::send($id); } catch (\Throwable $e) { report($e); } });
+    } catch (\Throwable $e) { report($e); }
+  }
   private static function create(int $orderId, string $src, int $seq, ?int $by = null, ?string $reason = null): ?int {
     $o = DB::table('orders')->find($orderId); if (!$o) return null;
     $n = DB::table('order_whatsapp_confirmations')->insertOrIgnore([

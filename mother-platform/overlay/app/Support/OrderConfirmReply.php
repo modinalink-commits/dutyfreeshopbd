@@ -88,6 +88,7 @@ class OrderConfirmReply {
           return true;
         });
         if ($moved) {
+          try { OrderWaConfirm::onCustomerConfirmed((int)$o->id); } catch (\Throwable $e) { report($e); } // approved order: the customer gets the order details (owner rule 8 Nov, confirmed 30 Nov)
           OrderActivity::log((int)$o->id, 'wa_confirm_auto_approve', 'New', 'Approved', 'পুরাতন কাস্টমার WhatsApp-এ নিশ্চিত করেছে · অর্ডার নিজে থেকে Approved', ['thread' => $tid, 'how' => $how, 'received' => (int)$cb['received']]);
           try { DB::table('audit_logs')->insert(['user_id' => null, 'user_name' => 'System (rules)', 'action' => 'order.wa_confirm_approve', 'subject' => 'Order '.($o->invoice ?? $o->id).' approved: returning customer confirmed on WhatsApp', 'ip' => null, 'created_at' => now(), 'updated_at' => now()]); } catch (\Throwable $e) {}
         }
