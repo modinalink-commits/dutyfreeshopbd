@@ -13,7 +13,7 @@ class SocialLeadsController extends Controller {
     $f = ['ch'=>(string)$r->query('ch', ''), 'type'=>(string)$r->query('type', 'lead'), 'phone'=>(string)$r->query('phone', ''), 'q'=>trim((string)$r->query('q', ''))];
     if (!isset(self::CH[$f['ch']])) $f['ch'] = ''; if (!in_array($f['type'], ['lead', 'buyer', 'all'], true)) $f['type'] = 'lead'; if (!in_array($f['phone'], ['yes', 'no'], true)) $f['phone'] = '';
     $hasEmail = false; try { $hasEmail = Schema::hasColumn('chat_threads', 'email'); } catch (\Throwable $e) {}
-    $ordered = fn($q) => $q->select(DB::raw(1))->from('orders as o')->whereNotNull('t.phone')->whereColumn('o.phone', 't.phone');
+    $ordered = fn($q) => $q->select(DB::raw(1))->from('orders as o')->whereNotNull('t.phone')->whereRaw('right(o.phone, 11) = t.phone'); // orders keep the number with or without +88: compare the last 11 digits (indexed)
     $base = fn() => DB::table('chat_threads as t')->whereIn('t.channel', array_keys(self::CH));
     $apply = function ($q) use ($f, $ordered) {
       if ($f['ch'] !== '') $q->where('t.channel', $f['ch']);
@@ -27,7 +27,7 @@ class SocialLeadsController extends Controller {
     $rows = $apply($base())->orderByDesc('t.last_at')->orderByDesc('t.id')->paginate(50, $cols)->withQueryString();
     // order history for the people on this page only (successful = Delivered)
     $phones = collect($rows->items())->pluck('phone')->filter()->unique()->values()->all(); $ord = [];
-    if ($phones) foreach (DB::table('orders')->whereIn('phone', $phones)->groupBy('phone')->selectRaw("phone, count(*) n, count(*) filter (where status = 'Delivered') ok")->get() as $o) $ord[$o->phone] = $o;
+    if ($phones) foreach (DB::table('orders')->whereIn(DB::raw('right(phone, 11)'), $phones)->groupByRaw('right(phone, 11)')->selectRaw("right(phone, 11) p, count(*) n, count(*) filter (where status = 'Delivered' or (status = 'Partial Delivered' and coalesce(collected_amount, 0) > 0)) ok")->get() as $o) $ord[$o->p] = $o;
     $src = []; try { $src = \App\Support\Chat::cards(DB::table('chat_threads')->whereIn('id', collect($rows->items())->pluck('id')->all())->get()); $src = collect($src)->pluck('source', 'id')->all(); } catch (\Throwable $e) { $src = []; }
     // counts for the cards: every count opens the list it describes
     $st = [];
