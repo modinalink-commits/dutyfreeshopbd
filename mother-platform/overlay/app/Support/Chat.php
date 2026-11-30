@@ -792,7 +792,14 @@ class Chat {
     $tok = self::pageTok($ch, $ref); if (!$tok) return [];
     try {
       $r = Http::timeout(4)->get(self::API.'/'.$id, ['fields'=>$ch === 'instagram' ? 'name,username,profile_pic' : 'name,first_name,last_name,profile_pic', 'access_token'=>$tok]);
-      if (!$r->ok()) { try { $er = $r->json('error') ?: []; \Log::warning('chat.profile.failed', ['ch'=>$ch, 'http'=>$r->status(), 'code'=>$er['code'] ?? null, 'sub'=>$er['error_subcode'] ?? null, 'msg'=>mb_substr((string)($er['message'] ?? ''), 0, 200), 'page_ref'=>$ref]); } catch (\Throwable $e) {} return []; }
+      if (!$r->ok()) { try { $er = $r->json('error') ?: []; \Log::warning('chat.profile.failed', ['ch'=>$ch, 'http'=>$r->status(), 'code'=>$er['code'] ?? null, 'sub'=>$er['error_subcode'] ?? null, 'msg'=>mb_substr((string)($er['message'] ?? ''), 0, 200), 'page_ref'=>$ref]); } catch (\Throwable $e) {}
+        // Meta refuses the direct profile read (code 100 / subcode 33) for many Messenger / Instagram users, but the Page's own conversation list still names the participant: read the name from there (30 Nov 2026).
+        try {
+          $c = Http::timeout(5)->get(self::API.'/me/conversations', ['platform'=>$ch === 'instagram' ? 'instagram' : 'messenger', 'user_id'=>$id, 'fields'=>'participants{name,username,id}', 'limit'=>1, 'access_token'=>$tok]);
+          if ($c->ok()) { foreach ((array)($c->json('data.0.participants.data') ?? []) as $pt) { if ((string)($pt['id'] ?? '') === (string)$id && (!empty($pt['name']) || !empty($pt['username']))) { \Log::info('chat.profile.via_conversation', ['ch'=>$ch]); return ['name'=>$pt['name'] ?? null, 'username'=>$pt['username'] ?? null, 'avatar'=>null]; } } }
+          else { $ce = $c->json('error') ?: []; \Log::warning('chat.profile.conv_failed', ['ch'=>$ch, 'http'=>$c->status(), 'code'=>$ce['code'] ?? null, 'sub'=>$ce['error_subcode'] ?? null, 'msg'=>mb_substr((string)($ce['message'] ?? ''), 0, 200)]); }
+        } catch (\Throwable $e) {}
+        return []; }
       $j = $r->json();
       $n = $j['name'] ?? trim(($j['first_name'] ?? '').' '.($j['last_name'] ?? ''));
       return ['name'=>$n ?: null, 'username'=>$j['username'] ?? null, 'avatar'=>$j['profile_pic'] ?? null];
