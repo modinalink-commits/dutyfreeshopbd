@@ -132,7 +132,10 @@ class OrderWaConfirm {
       $st = strtolower((string)($s['status'] ?? '')); $ts = !empty($s['timestamp']) ? \Carbon\Carbon::createFromTimestampUTC((int)$s['timestamp']) : now();
       if ($st === 'failed') { $msg = mb_substr((string)(($s['errors'][0]['title'] ?? '') . ' ' . ($s['errors'][0]['message'] ?? '')), 0, 300);
         DB::table('order_whatsapp_confirmations')->where('id', $c->id)->update(['send_status' => 'FAILED', 'failed_at' => $ts, 'failure_reason' => trim($msg) ?: 'Delivery failed', 'updated_at' => now()]); self::ev((int)$c->id, (int)$c->order_id, 'failed', trim($msg));
-        try { DB::table('chat_messages')->where('ext_id', $wamid)->update(['status' => 'failed', 'error' => trim($msg) ?: 'Number not reachable on WhatsApp', 'updated_at' => now()]); } catch (\Throwable $e) {} if ($c->confirmation_type === self::TYPE) self::smsFallback((int)$c->order_id, (int)$c->id); return; }
+        try { DB::table('chat_messages')->where('ext_id', $wamid)->update(['status' => 'failed', 'error' => trim($msg) ?: 'Number not reachable on WhatsApp', 'updated_at' => now()]); } catch (\Throwable $e) {} if ($c->confirmation_type === self::TYPE) self::smsFallback((int)$c->order_id, (int)$c->id);
+        // Owner 30 Nov 2026 (option 2, no extra cost): the confirm request did not reach the customer - the order stays New, so staff must confirm by phone. Written once on the order timeline.
+        if ($c->confirmation_type === 'ORDER_CONFIRM_REQ') { try { if (!DB::table('order_activity_logs')->where('order_id', $c->order_id)->where('action_type', 'wa_confirm_unreachable')->exists()) OrderActivity::log((int)$c->order_id, 'wa_confirm_unreachable', null, null, 'WhatsApp-এ নিশ্চিত করার বার্তা কাস্টমারের কাছে পৌঁছায়নি · স্টাফ ফোনে নিশ্চিত করুন'); } catch (\Throwable $e) {} }
+        return; }
       $new = strtoupper($st); if (!in_array($new, ['SENT', 'DELIVERED', 'READ'], true)) return;
       if ((self::RANK[$new] ?? 0) <= (self::RANK[$c->send_status] ?? 0) && $c->send_status !== 'FAILED') return;
       $col = ['SENT' => 'sent_at', 'DELIVERED' => 'delivered_at', 'READ' => 'read_at'][$new];
