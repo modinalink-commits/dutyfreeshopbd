@@ -58,7 +58,7 @@ a17c2e3ce9064c2458ede910a325849cdf783e3c resources/views/store/layout.blade.php
 4a5eb7ee8d7960886fcb97c690bbb604ec69eb1f resources/views/store/home_sec.blade.php
 b347b49acb15111b870698ac27cfe4de0b3eda52 resources/views/store/home.blade.php
 94f2cbd77b6dd59f371ed09133bfb9d25c1b53cb resources/views/store/category.blade.php
-d6d91112a993c4a13a31c4083964b25948710a3b resources/views/store/product.blade.php
+5c8e8827c6c7003ac0b62c41d8e446e8cb71916c resources/views/store/product.blade.php
 bb3768d278e3bf05865aa4877098a62d0d5039dc resources/views/store/search.blade.php
 5c5119931bc126cf9415b33585f8e94e03a9c8cf resources/views/store/track.blade.php
 347bb6ef69d6bd1da1bf7d431a5d70cf1a6ec564 resources/views/store/page.blade.php
