@@ -1,7 +1,7 @@
 fe43f8b6cb422cca81ee18b74d3972f77e7852de database/migrations/2026_10_31_000001_mother_core.php
 f5d41cf26ad44d50ae79391f42ce22ee8d7b63b5 routes/web.php
 46ac6330ace84450b442d0d57c5c06f20c41f945 app/Models/Mother.php
-0bc60d7d9c855d84bfb4210c207b3492bf52f588 app/Http/Controllers/AdminController.php
+c27f37f899df16eadf87db86f8fd8fe44bbc2f1f app/Http/Controllers/AdminController.php
 242316b2ef0a0967e6815e39fcbc7377349fdc17 app/Console/Commands/MotherInstall.php
 9d185b523978891fd6592e3e16346e86a07f47f7 resources/views/layout.blade.php
 ab32f708860f9fa43ffb3bfc90409f6d85325748 resources/views/login.blade.php
@@ -10,7 +10,7 @@ d5089ad7dbeda3b5cb932ef70ea0d5b1dbd78180 resources/views/dashboard.blade.php
 b1ddec1c4dc13f696c2eb1c431f331bada24d514 resources/views/admin/orders/partials/status-tabs.blade.php
 96f03e9b17814d116ede381ead3e1c984afb19ad resources/views/admin/orders/partials/header-system.blade.php
 1bb220317ce250e223706ff925700e4b5d2bbbb2 resources/views/order_new.blade.php
-1c411c767c7d8b2fde855c95471c6543ee3511a3 resources/views/order_show.blade.php
+c18e80ab17a087f45db863f7bcb5b9154ba2f2d4 resources/views/order_show.blade.php
 ee6c61c5afa412f78ee0e38f1cd68e38caf42149 resources/views/stafflog.blade.php
 09ad009f586a8d71da056b9a01892eadef5bff4a resources/views/stafflog_board.blade.php
 3ead694e6fd61447be7c3afcb8ddc08f6a7fe495 database/migrations/2026_10_31_000002_catalog_discounts.php
