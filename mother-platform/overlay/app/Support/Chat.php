@@ -616,9 +616,11 @@ class Chat {
       } catch (\Throwable $e) { report($e); }
     }
   }
+  /** Owner 30 Nov 2026: answered chat + customer silent for 2 hours -> Closed. Setting ai_close_answered_hours (Chat settings); not set = 2; 0 = off. */
+  public static function answeredCloseHours(): int { $v = Sms::secret('ai_close_answered_hours'); return ($v === null || $v === '') ? 2 : max(0, (int)$v); }
   public static function closeAnsweredTick(): void {
     try { self::closeConfirmedTick(); } catch (\Throwable $e) { report($e); }
-    $h = (int)(Sms::secret('ai_close_answered_hours') ?: 0);
+    $h = self::answeredCloseHours();
     if ($h < 1 || Sms::secret('ai_auto_close') === '0') return;
     if (!\Illuminate\Support\Facades\Cache::add('chat.closeanswered.tick', 1, 600)) return; // at most every 10 minutes
     [$n] = self::closeAnswered(min(72, $h), false, 'Automatic');
