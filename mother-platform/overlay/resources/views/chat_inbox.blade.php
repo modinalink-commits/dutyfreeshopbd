@@ -469,7 +469,7 @@ function drawF(){var all=F1.concat(F2),by={};all.forEach(function(x){by[x[0]]=x}
   document.getElementById('ibf1').innerHTML=UP.map(btn).join('')+chh+gh; /* owner 29 Nov 2026: no hidden More menu; every filter sits in the row, most urgent work first */
   var f2=document.getElementById('ibf2');f2.hidden=true;f2.innerHTML='';
   var bar=document.getElementById('ibfb');
-  bar.querySelectorAll('a[data-f]').forEach(function(a){a.onclick=function(){f=a.dataset.f;setView('inbox');drawF();load()};a.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();a.click()}}});
+  bar.querySelectorAll('a[data-f]').forEach(function(a){a.onclick=function(){if(a.dataset.f==='history'&&!EMB){location.href='/admin/chat-report';return}f=a.dataset.f;setView('inbox');drawF();load()};a.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();a.click()}}});
   bar.querySelectorAll('a[data-ch]').forEach(function(a){a.onclick=function(){ch=a.dataset.ch;setView('inbox');drawF();load()}});
   bar.querySelectorAll('.fm .fmb').forEach(function(b){b.onclick=function(e){e.stopPropagation();var m=b.nextElementSibling,was=!m.hidden;closeMenus();m.hidden=was}});
   mm()}
