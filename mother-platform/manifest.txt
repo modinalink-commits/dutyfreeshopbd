@@ -2040,4 +2040,5 @@ resources/views/social_leads.blade.php
 resources/views/chat_report.blade.php
 database/migrations/2026_11_30_100000_chat_lead_email.php
 database/migrations/2026_11_30_120000_chat_lead_address_profile.php
+database/migrations/2026_11_30_130000_wa_confirm_approve_backfill2.php
 database/migrations/2026_11_30_110000_wa_confirm_approve_backfill.php
