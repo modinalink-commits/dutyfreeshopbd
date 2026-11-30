@@ -73,7 +73,9 @@ class OrderConfirmReply {
       if ((int)($cb['received'] ?? 0) < $min) return false; // a new customer: the usual steps stay as they are, nothing is logged
       if (in_array($cb['status'] ?? '', ['Suspended', 'Review Required'], true)) $hold = 'কাস্টমার Review/Suspended';
       if (!$hold && !empty($o->customer_id)) { $cu = DB::table('customers')->find($o->customer_id); if ($cu && !empty($cu->blocked)) $hold = 'কাস্টমার ব্লক করা'; }
-      if (!$hold) { $v = DB::table('order_ai_verifications')->where('order_id', $o->id)->first(); $ai = $v ? ($v->override_status ?: $v->verification_status) : null; if (in_array($ai, ['high', 'failed'], true)) $hold = 'AI Verify: '.(AiVerify::LABEL[$ai] ?? $ai); }
+      if (!$hold) { $v = DB::table('order_ai_verifications')->where('order_id', $o->id)->first(); $ai = $v ? ($v->override_status ?: $v->verification_status) : null; if (in_array($ai, ['high', 'failed'], true)) $hold = 'AI Verify: '.(AiVerify::LABEL[$ai] ?? $ai);
+        // the customer's "confirm" settles only the confirmation call. Payment still to verify, stock short, price under the protected margin, a parcel already on the way or a fraud / cancel pattern stay a person's decision.
+        elseif ($ai !== 'verified') { $rc = (string)($v->reason_codes ?? ''); foreach (['PAYMENT_REVIEW'=>'পেমেন্ট যাচাই বাকি', 'PAYMENT_MISMATCH'=>'পেমেন্ট মিলছে না', 'STOCK_SHORTAGE'=>'স্টক কম', 'LOW_MARGIN'=>'দাম সুরক্ষিত মার্জিনের নিচে', 'COURIER_IN_TRANSIT'=>'আগের পার্সেল কুরিয়ারে', 'FRAUD_SCORE_MEDIUM'=>'ফ্রড ঝুঁকি মাঝারি', 'FRAUD_SCORE_HIGH'=>'ফ্রড ঝুঁকি বেশি', 'CANCEL_RATE_HIGH'=>'বাতিলের হার বেশি', 'RETURN_RATE_HIGH'=>'রিটার্ন বেশি'] as $code => $txt) if (str_contains($rc, $code)) { $hold = 'AI Verify: '.$txt; break; } if (!$hold && !$v) $hold = 'AI Verify হয়নি'; } }
       if (!$hold && (trim((string)$o->customer_name) === '' || trim((string)$o->address) === '' || (float)$o->total <= 0 || DB::table('order_items')->where('order_id', $o->id)->count() < 1)) $hold = 'অর্ডারের তথ্য অসম্পূর্ণ';
       if (!$hold && ($db = DupGuard::block($o, 'Approved'))) $hold = 'ডুপ্লিকেট অর্ডার';
       $prev = OrderActivity::$system; OrderActivity::$system = true;
