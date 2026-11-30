@@ -1071,7 +1071,7 @@ class ChatController extends Controller {
         $sc = (array)($dbg['scopes'] ?? []);
         $o[] = 'App ' . $e($dbg['app_id'] ?? '?') . ' · type ' . $e($dbg['type'] ?? '?') . ' · valid ' . (isset($dbg['is_valid']) ? ($dbg['is_valid'] ? 'yes' : 'no') : '?');
         $o[] = 'Permissions: ' . $e(implode(', ', $sc) ?: '(none found)');
-        $need = ['pages_read_engagement', 'pages_read_user_content', 'pages_manage_engagement', 'pages_messaging', 'ads_read', 'ads_management'];
+        $need = ['pages_read_engagement', 'pages_read_user_content', 'pages_manage_engagement', 'pages_messaging', 'ads_read', 'ads_management', 'instagram_manage_comments']; // instagram_manage_comments: needed to receive and answer Instagram comments (30 Nov 2026)
         $o[] = 'Missing from the needed permissions: <b style="color:#B91C1C">' . $e(implode(', ', array_diff($need, $sc)) ?: 'nothing') . '</b>';
       } catch (\Throwable $ex) { $o[] = 'debug_token: ' . $e(mb_substr($ex->getMessage(), 0, 120)); }
       try { $t1 = $H()->withToken($tok)->get($G . $pg->page_id . '/ads_posts', ['limit' => 1, 'fields' => 'id']); $o[] = 'ads_posts: ' . ($t1->ok() ? '<span style="color:#15803D">OK</span>' : '<span style="color:#B91C1C">' . $e($err($t1)) . '</span>'); } catch (\Throwable $ex) { $o[] = 'ads_posts: ' . $e($ex->getMessage()); }
