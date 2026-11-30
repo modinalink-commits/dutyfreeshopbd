@@ -501,7 +501,7 @@ function kcol(t){if(t.status==='resolved')return 'done';if(t.follow_at)return 'f
   if(t.team_due)return t.assigned_to?'work':'new'; /* hand-off nobody of the team answered yet: the customer waits for us */
   if(t.assigned_to)return (!t.awaiting&&(t.status==='waiting'||t.replied))?'wait':'work';
   if(t.awaiting&&t.person)return 'new';
-  if(t.ai&&!t.needs_human&&!t.handoff_at&&/^(web|whatsapp|facebook)$/.test(t.channel))return 'ai';
+  if(t.ai&&!t.needs_human&&!t.handoff_at&&/^(web|whatsapp|facebook|instagram)$/.test(t.channel))return 'ai';
   return (!t.awaiting&&(t.status==='waiting'||t.replied))?'wait':'new'}
 function mcTag(t,cl){if(!t.missed_call)return '';return '<span class="'+cl+'" title="Missed WhatsApp call'+(t.missed_call_at?' · '+new Date(t.missed_call_at).toLocaleString():'')+'. Call the customer back, then mark it handled in the chat.">☎ Missed call'+(t.missed_call>1?' ×'+t.missed_call:'')+'</span>'}
 /* owner 30 Nov 2026: the customer's mobile number is shown next to the name (board and list); display only, nothing is sent or changed */
