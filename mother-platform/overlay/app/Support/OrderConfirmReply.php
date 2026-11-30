@@ -69,12 +69,9 @@ class OrderConfirmReply {
       if (Procure::set('wa_confirm_auto_approve', '1') === '0') return false;
       $o = DB::table('orders')->find((int)$o->id); if (!$o || $o->status !== 'New' || !empty($o->duplicate_of_order_id) || !empty($o->approved_at)) return false;
       $hold = null;
-      $cb = CustomerBenefit::check((string)$o->phone, null, (int)$o->id); $min = max(1, (int)Procure::set('wa_confirm_min_received', '1'));
-      if ((int)($cb['received'] ?? 0) < $min) return false; // a new customer: the usual steps stay as they are, nothing is logged
+      $cb = CustomerBenefit::check((string)$o->phone, null, (int)$o->id);
       if (in_array($cb['status'] ?? '', ['Suspended', 'Review Required'], true)) $hold = 'কাস্টমার Review/Suspended';
-      // owner 30 Nov 2026: only a customer with a good success ratio ("Eligible") whose LAST earlier order was delivered is approved by writing confirm
-      if (!$hold && ($cb['status'] ?? '') !== 'Eligible') $hold = 'কাস্টমারের সাকসেস রেশিও ভালো না ('.($cb['status'] ?? '?').')';
-      if (!$hold) { $last = DB::table('orders')->whereIn('phone', [(string)$o->phone, substr(preg_replace('/\D/', '', (string)$o->phone), -11), '+88'.substr(preg_replace('/\D/', '', (string)$o->phone), -11), '88'.substr(preg_replace('/\D/', '', (string)$o->phone), -11)])->where('id', '<>', $o->id)->orderByDesc('id')->first(['status', 'collected_amount']); if ($last && !($last->status === 'Delivered' || ($last->status === 'Partial Delivered' && (float)($last->collected_amount ?? 0) > 0))) $hold = 'আগের শেষ অর্ডার ডেলিভারড না ('.$last->status.')'; }
+      // owner 30 Nov 2026 (final): whoever is eligible for the AI confirmation call (AI Verified) is approved the moment they write confirm; old orders / delivery history do not matter
       if (!$hold && !empty($o->customer_id)) { $cu = DB::table('customers')->find($o->customer_id); if ($cu && !empty($cu->blocked)) $hold = 'কাস্টমার ব্লক করা'; }
       if (!$hold) { $v = DB::table('order_ai_verifications')->where('order_id', $o->id)->first(); $ai = $v ? ($v->override_status ?: $v->verification_status) : null; if (in_array($ai, ['high', 'failed'], true)) $hold = 'AI Verify: '.(AiVerify::LABEL[$ai] ?? $ai);
         // the customer's "confirm" settles only the confirmation call. Payment still to verify, stock short, price under the protected margin, a parcel already on the way or a fraud / cancel pattern stay a person's decision.

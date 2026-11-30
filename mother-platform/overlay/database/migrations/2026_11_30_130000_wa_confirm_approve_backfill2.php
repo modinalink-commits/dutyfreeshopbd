@@ -6,7 +6,7 @@ use App\Support\OrderConfirmReply;
 use App\Support\OrderWaConfirm;
 /**
  * Owner 30 Nov 2026 (asked in chat, 06:12): customers who already wrote "কনফার্ম করছি" last night, before the automatic approval rule went live, get the same treatment once:
- * the order is approved ONLY under the normal rule (returning customer with a successful delivery, still New, no AI Verify / payment / stock / margin / fraud / duplicate hold),
+ * the order is approved when it is call-eligible (AI Verified, still New, no payment / stock / margin / fraud / duplicate / blocked hold); old orders and delivery history do not matter,
  * and an approved order gets the usual order-details WhatsApp message once. Everything else stays New for staff with the reason on the order.
  * Looks only at confirmations of the last 24 hours. Runs once; never throws; rollback does nothing (an approval is a business action, undone by staff on the order).
  */
@@ -21,7 +21,7 @@ return new class extends Migration {
       foreach ($ids as $id) {
         try {
           $o = DB::table('orders')->find($id); if (!$o) continue;
-          if (OrderConfirmReply::approveOnConfirm($o, 0, 'earlier confirm (stricter rule)')) {
+          if (OrderConfirmReply::approveOnConfirm($o, 0, 'earlier confirm')) {
             $ok[] = (string)($o->invoice ?? $id);
             try { $cid = DB::table('order_whatsapp_confirmations')->where('order_id', $id)->where('confirmation_type', OrderWaConfirm::TYPE)->where('seq', 1)->where('send_status', 'QUEUED')->value('id'); if ($cid) OrderWaConfirm::send((int)$cid); } catch (\Throwable $e) { report($e); }
           } else $held[] = (string)($o->invoice ?? $id);
