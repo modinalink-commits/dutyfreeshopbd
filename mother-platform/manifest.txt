@@ -2036,3 +2036,4 @@ app/Support/OrderConfirmReply.php
 app/Http/Controllers/SocialLeadsController.php
 resources/views/social_leads.blade.php
 database/migrations/2026_11_30_100000_chat_lead_email.php
+database/migrations/2026_11_30_110000_wa_confirm_approve_backfill.php
