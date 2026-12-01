@@ -20,6 +20,26 @@ class ShurjoPayController extends Controller {
     $this->audit($r, 'shurjopay.settings', $d['mode'].($r->boolean('enabled') ? ' on' : ' off'));
     return redirect('/admin/shurjopay')->with('ok', 'ShurjoPay settings saved');
   }
+  /** Admin recovery: a payment that ShurjoPay shows as successful but the order never recorded (e.g. the customer paid on an earlier attempt). ShurjoPay is asked first; nothing is trusted from the form except the id. */
+  public function recover(Request $r) {
+    $d = $r->validate(['sp_order_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{6,60}$/']]); $sp = trim($d['sp_order_id']);
+    if (!ShurjoPay::ready()) return back()->with('err', 'ShurjoPay is not connected.');
+    $v = ShurjoPay::verify($sp); if (!$v) return back()->with('err', 'ShurjoPay did not answer for '.$sp.'.');
+    $code = (string)($v['sp_code'] ?? ''); $inv = (string)($v['customer_order_id'] ?? $v['value1'] ?? '');
+    $amt = (float)($v['amount'] ?? 0); $pay = (float)($v['payable_amount'] ?? 0);
+    $o = $inv !== '' ? DB::table('orders')->where('invoice', $inv)->first() : null;
+    $info = ' (ShurjoPay: code '.($code ?: 'n/a').', order '.($inv ?: 'n/a').', amount '.$amt.', payable '.$pay.')';
+    if ($code !== '1000') return back()->with('err', 'ShurjoPay does not show this payment as successful.'.$info);
+    if (!$o) return back()->with('err', 'No order matches this payment.'.$info);
+    if ($o->pay_status === 'Verified') return back()->with('ok', 'Order '.$o->invoice.' is already Verified.');
+    $tot = (float)$o->total;
+    if (abs($amt - $tot) >= 1.0 && abs($pay - $tot) >= 1.0 && !($amt >= $tot - 1.0)) return back()->with('err', 'The paid amount is lower than the order total ('.$tot.'). Not verified.'.$info);
+    DB::table('orders')->where('id', $o->id)->update(['sp_order_id' => $sp, 'updated_at' => now()]);
+    $o = DB::table('orders')->where('id', $o->id)->first();
+    if (!self::settle($o, $v, $sp)) return back()->with('err', 'The order could not be updated (already settled?).'.$info);
+    $this->audit($r, 'shurjopay.recover', $o->invoice.' '.$sp);
+    return back()->with('ok', 'Order '.$o->invoice.' is now Verified from ShurjoPay '.$sp.$info);
+  }
   /** Authentication check only. No payment is created. */
   public function test(Request $r) {
     if (!ShurjoPay::ready()) return back()->with('err', 'Fill username, password and prefix first.');
@@ -35,6 +55,7 @@ class ShurjoPayController extends Controller {
     [$url, $sp] = ShurjoPay::create($o, url('/pay/shurjopay/return'), url('/pay/shurjopay/cancel'), $r->ip());
     if (!$url) { DB::table('orders')->where('id', $o->id)->update(['pay_status' => 'Failed', 'updated_at' => now()]); $this->log($o, 'ShurjoPay could not start: '.$sp); return redirect($done()); }
     DB::table('orders')->where('id', $o->id)->update(['sp_order_id' => $sp, 'pay_status' => 'Awaiting Payment', 'updated_at' => now()]);
+    $this->log($o, 'ShurjoPay attempt '.$sp); // a customer can start paying twice; the money may land on the earlier attempt, so every id is kept
     return redirect()->away($url);
   }
   public function back(Request $r) {
@@ -75,11 +96,17 @@ class ShurjoPayController extends Controller {
       if ($checked >= $limit) break;
       if (!\Illuminate\Support\Facades\Cache::add('sp.chk.' . $o->id, 1, 180)) continue;
       $checked++;
-      $v = \App\Support\ShurjoPay::verify((string)$o->sp_order_id);
+      $spId = (string)$o->sp_order_id; $v = \App\Support\ShurjoPay::verify($spId);
+      if (!$v || (string)($v['sp_code'] ?? '') !== '1000') { // the current attempt is not paid: look at this order's earlier attempts too
+        foreach (DB::table('order_status_logs')->where('order_id', $o->id)->where('note', 'like', 'ShurjoPay attempt %')->orderByDesc('id')->limit(4)->pluck('note') as $nt) {
+          $old = trim(substr((string)$nt, 18)); if ($old === '' || $old === $spId) continue;
+          $v2 = \App\Support\ShurjoPay::verify($old); if ($v2 && (string)($v2['sp_code'] ?? '') === '1000') { $v = $v2; $spId = $old; break; }
+        }
+      }
       if (!$v) continue;
       $code = (string)($v['sp_code'] ?? '');
       $amt = (float)($v['amount'] ?? $v['payable_amount'] ?? 0);
-      if ($code === '1000' && abs($amt - (float)$o->total) < 1.0) { if (self::settle($o, $v, (string)$o->sp_order_id)) $n++; }
+      if ($code === '1000' && abs($amt - (float)$o->total) < 1.0) { if (self::settle($o, $v, $spId)) $n++; }
       elseif ($code === '1000') { if (\Illuminate\Support\Facades\Cache::add('sp.mm.' . $o->id, 1, 86400)) self::note($o, 'ShurjoPay says paid, but the amount ('.$amt.') does not match the order total ('.(float)$o->total.'). Not verified automatically: please check.'); }
       elseif ($code === '1002') { DB::table('orders')->where('id', $o->id)->where('pay_status', 'Awaiting Payment')->update(['pay_status' => 'Cancelled', 'updated_at' => now()]); self::note($o, 'ShurjoPay payment cancelled (code 1002)'); }
     }

@@ -624,6 +624,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::get('/shurjopay', [\App\Http\Controllers\ShurjoPayController::class,'settings']);
   Route::post('/shurjopay', [\App\Http\Controllers\ShurjoPayController::class,'save']);
   Route::post('/shurjopay/test', [\App\Http\Controllers\ShurjoPayController::class,'test']);
+  Route::post('/shurjopay/recover', [\App\Http\Controllers\ShurjoPayController::class,'recover']);
   Route::get('/manual-payments', [\App\Http\Controllers\ManualPaymentController::class,'index']);
   Route::get('/manual-payments/lookup', [\App\Http\Controllers\OrderPaymentController::class,'lookup']);
   Route::post('/manual-payments/entry', [\App\Http\Controllers\OrderPaymentController::class,'store']);
