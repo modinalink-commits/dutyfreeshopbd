@@ -6,7 +6,7 @@ c27f37f899df16eadf87db86f8fd8fe44bbc2f1f app/Http/Controllers/AdminController.ph
 9d185b523978891fd6592e3e16346e86a07f47f7 resources/views/layout.blade.php
 ab32f708860f9fa43ffb3bfc90409f6d85325748 resources/views/login.blade.php
 d5089ad7dbeda3b5cb932ef70ea0d5b1dbd78180 resources/views/dashboard.blade.php
-2b7609ef77bbe18c5aec56d1eedcacb5de0bc6fc resources/views/orders.blade.php
+619724c028ae29deffdda103ee22106969d284c1 resources/views/orders.blade.php
 b1ddec1c4dc13f696c2eb1c431f331bada24d514 resources/views/admin/orders/partials/status-tabs.blade.php
 96f03e9b17814d116ede381ead3e1c984afb19ad resources/views/admin/orders/partials/header-system.blade.php
 1bb220317ce250e223706ff925700e4b5d2bbbb2 resources/views/order_new.blade.php
