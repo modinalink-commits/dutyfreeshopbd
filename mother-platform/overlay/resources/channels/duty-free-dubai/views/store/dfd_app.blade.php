@@ -62,8 +62,7 @@
     $ld[] = ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $host . '/#site', 'name' => $brand, 'url' => $host . '/', 'inLanguage' => 'en', 'publisher' => ['@id' => $host . '/#org']];
   } elseif ($kind === 'category') {
     $sn = !empty($subSlug) ? (string)($subName ?? '') : '';
-    $h1 = ($sn !== '' ? $sn . ' – ' : '') . $cg->name . ' | ' . $brand;
-    if ($sn === '') $h1 = $cg->name . ' | ' . $brand;
+    $h1 = $sn !== '' ? $sn . ' – ' . $cg->name : (string)$cg->name;
     $crumbs[] = [$cg->name, $host . '/' . $cg->slug . '/']; if ($sn !== '') $crumbs[] = [$sn, $host . '/' . $cg->slug . '/' . $subSlug];
     $intro = ($sn !== '' ? $sn : $cg->name) . ' – original imported products at ' . $brand . '. Cash on delivery across Bangladesh. Adults 18+ only.';
     $list = array_values(array_filter($D['p'], fn($x) => !empty($subSlug) ? $x['category'] === (string)$subSlug : $x['top'] === (string)$cg->slug)); $list = array_slice($list, 0, 80);
