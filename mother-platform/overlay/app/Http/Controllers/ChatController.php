@@ -872,6 +872,8 @@ class ChatController extends Controller {
               try { \Log::info('chat.wa.ignored_unconnected_number', ['phone_id' => $wpid0, 'field' => $c['field'] ?? null, 'messages' => count($v['messages'] ?? []), 'echoes' => count($v['message_echoes'] ?? []), 'history' => count($v['history'] ?? [])]); } catch (\Throwable $e) {}
               continue;
             }
+            // Owner 1 Dec 2026 (diagnostic): record which WhatsApp number each owner-test message was addressed to
+            try { foreach ($v['messages'] ?? [] as $dm) if (str_ends_with((string)($dm['from'] ?? ''), '1884808080')) DB::table('audit_logs')->insert(['user_id'=>null, 'user_name'=>'system', 'action'=>'chat.wa_in_diag', 'subject'=>'WA in to display='.($v['metadata']['display_phone_number'] ?? '?').' phone_id=…'.substr($wpid0, -4).' field='.($c['field'] ?? '?'), 'ip'=>null, 'created_at'=>now(), 'updated_at'=>now()]); } catch (\Throwable $e) {}
             if (($c['field'] ?? '') === 'calls') { \App\Support\WaCalls::hook((array)$v); continue; } // WhatsApp call events (owner 16 Nov 2026)
             $wpid = (string)($v['metadata']['phone_number_id'] ?? ''); [$wtok, ] = Chat::waCred($wpid); $wref = ($wpid !== '' && $wpid !== (string)Chat::sec('chat_wa_phone_id') && DB::table('chat_wa_numbers')->where('phone_id', $wpid)->exists()) ? $wpid : null;
             foreach ($v['contacts'] ?? [] as $ct) $names[$ct['wa_id'] ?? ''] = $ct['profile']['name'] ?? null;
