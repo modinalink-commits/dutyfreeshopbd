@@ -441,6 +441,11 @@ class StoreController extends Controller {
     }
     $ov = $this->autoSeo($subSlug === null ? $c : $seoNode, $subSlug === null ? 'title' : 'meta_title');
     if ((int)$r->query('page') > 1) unset($ov['canon']); // paginated pages keep their own self canonical
+    if (\App\Support\ChannelScope::cur()) { // sales channel: its own title, description and canonical (never the main site's text or canonical), indexable when the channel is Live
+      $bn = \App\Support\ChannelScope::brand(); $nm = trim((string)($subName ?: $c->name));
+      $ov = ['title' => self::fitTitle($nm . ' – অরিজিনাল, ফ্রি ডেলিভারি', ' | ' . $bn), 'desc' => $nm . ' অরিজিনাল পণ্য, ফ্রি ডেলিভারি ও ক্যাশ অন ডেলিভারি। ' . $bn . '।',
+        'canon' => ((int)$r->query('page') > 1) ? $canon . '?page=' . (int)$r->query('page') : $canon, 'noindex' => (!empty($c->noindex) && !$subName && !\App\Support\ChannelScope::indexable())];
+    }
     return response()->view('store.category', $this->base(array_replace(['c'=>$c, 'subName'=>$subName, 'subSlug'=>$subSlug, 'items'=>$items, 'hasPos'=>$hasPos, 'groups'=>collect($items->items())->groupBy(fn($p) => $p->sub ?: $c->name), 'title'=>$title, 'desc'=>$subName ? $subName.' – original imported products in '.$c->name.' at DutyFree BD. Cash on delivery, nationwide delivery.' : $c->meta_description, 'canon'=>((int)$r->query('page') > 1) ? $canon.'?page='.(int)$r->query('page') : ((!$subName && !empty($c->canonical)) ? $c->canonical : $canon), 'noindex'=>(!empty($c->noindex) && !$subName), 'keywords'=>$c->focus_keyword ?? null, 'ogimg'=>(!empty($c->og_image) ? $c->og_image : null)], $ov)))->header('Cache-Control','public, max-age=120');
   }
   /** Public brand page /brand/{slug}: published products of one brand + the brand's own SEO (auto or manual). */
@@ -488,8 +493,8 @@ class StoreController extends Controller {
     $catIds = $this->q()->where('brand_id', $b->id)->distinct()->pluck('category_id')->all();
     $smoke = DB::table('categories')->get(['id','slug','name'])->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all();
     $onlySmoke = $catIds && !array_diff($catIds, $smoke);
-    $noindex = !empty($b->noindex) || $items->total() === 0;
-    $name = trim($b->name); $site = 'DutyFreeBD';
+    $noindex = (!empty($b->noindex) && !\App\Support\ChannelScope::indexable()) || $items->total() === 0;
+    $name = trim($b->name); $site = \App\Support\ChannelScope::brand('DutyFreeBD');
     $title = trim((string)($b->meta_title ?? '')) ?: "$name Products in Bangladesh | $site";
     $desc = trim((string)($b->meta_description ?? '')) ?: "Explore $name products at $site with product details, current pricing and convenient ordering in Bangladesh.";
     $canon = trim((string)($b->canonical ?? '')) ?: url('/brand/'.$b->slug);
@@ -542,7 +547,7 @@ class StoreController extends Controller {
     $price = (float)$p->price;
     $gallery = DB::table('product_images')->where('product_id',$p->id)->orderBy('position')->orderBy('id')->pluck('path')->all(); if (str_contains((string)$p->image, '/uploads/ai/')) $gallery = []; // owner rule: a product with a clean AI image shows that ONE image only (no old photos with the old background)
     $brandName = null; try { if (!empty($p->brand_id)) $brandName = DB::table('brands')->where('id', $p->brand_id)->value('name'); } catch (\Throwable $e) { $brandName = null; }
-    return response()->view('store.product', $this->base(['brandName'=>$brandName, 'preview'=>$preview, 'gallery'=>$gallery, 'p'=>$p, 'c'=>$c, 'rel'=>$rel, 'reviews'=>$reviews, 'title'=>(mb_strlen((string)$p->meta_title) >= 10 && mb_strlen((string)$p->meta_title) <= 66 ? self::liveSeoPrice((string)$p->meta_title, $price) : self::fitTitle($p->name, ' দাম ৳'.number_format($price).' | DutyFree BD')), 'keywords'=>$p->meta_keywords ?? null, 'desc'=>($p->meta_description ? self::liveSeoPrice((string)$p->meta_description, $price) : $p->name.' – দাম ৳ '.number_format($price).'। অরিজিনাল ইমপোর্টেড পণ্য, অর্ডার করুন, সারা বাংলাদেশে ডেলিভারি। DutyFree BD.'), 'canon'=>($p->canonical ?? null) ?: url(self::url($p)), 'noindex'=>!empty($p->noindex), 'ogimg'=>($p->og_image ?? null) ?: ($p->image ? (preg_match('#^https?://#i', $p->image) ? $p->image : url($p->image)) : url('/og.png'))]))->header('Cache-Control','public, max-age=120');
+    return response()->view('store.product', $this->base(['brandName'=>$brandName, 'preview'=>$preview, 'gallery'=>$gallery, 'p'=>$p, 'c'=>$c, 'rel'=>$rel, 'reviews'=>$reviews, 'title'=>(mb_strlen((string)$p->meta_title) >= 10 && mb_strlen((string)$p->meta_title) <= 66 ? self::liveSeoPrice((string)$p->meta_title, $price) : self::fitTitle($p->name, ' দাম ৳'.number_format($price).' | '.\App\Support\ChannelScope::brand())), 'keywords'=>$p->meta_keywords ?? null, 'desc'=>($p->meta_description ? self::liveSeoPrice((string)$p->meta_description, $price) : $p->name.' – দাম ৳ '.number_format($price).'। অরিজিনাল ইমপোর্টেড পণ্য, অর্ডার করুন, সারা বাংলাদেশে ডেলিভারি। '.\App\Support\ChannelScope::brand().'.'), 'canon'=>(\App\Support\ChannelScope::cur() ? url(self::url($p)) : (($p->canonical ?? null) ?: url(self::url($p)))), 'noindex'=>(!empty($p->noindex) && !\App\Support\ChannelScope::indexable()), 'ogimg'=>($p->og_image ?? null) ?: ($p->image ? (preg_match('#^https?://#i', $p->image) ? $p->image : url($p->image)) : url('/og.png'))]))->header('Cache-Control','public, max-age=120');
   }
   public function search(Request $r) {
     $t = trim(mb_substr((string)$r->q, 0, 80)); $items = collect();
@@ -907,9 +912,10 @@ class StoreController extends Controller {
    */
   /** /llms.txt — a short plain-text map of the public site for AI assistants. Built from live categories and pages (same rules as the sitemap: tobacco/vape stays out), so it never needs editing by hand. */
   public function llms() {
-    $body = Cache::remember('store.llms.v1.' . (Cache::get('store.ver') ?: 0), 3600, function () {
+    $body = Cache::remember('store.llms.v1.' . \App\Support\ChannelScope::key() . (Cache::get('store.ver') ?: 0), 3600, function () {
       $B = \App\Support\Domain::main(); $l = ["# DutyFree BD", "", "> DutyFree BD (dutyfreebd.com) is an online shop in Bangladesh for original imported products: perfume, skin care, cosmetics, chocolate, food and lifestyle items. Cash on delivery across Bangladesh. Prices are in Bangladeshi Taka (BDT).", "", "## Shop categories"];
-      foreach ($this->cats() as $c) { if (self::isSmokeCat($c)) continue; $l[] = '- [' . trim((string)$c->name) . '](' . $B . '/' . $c->slug . '/)'; }
+      if (\App\Support\ChannelScope::cur()) { $bn = \App\Support\ChannelScope::brand(); $l = ["# " . $bn, "", "> " . $bn . " (" . preg_replace('#^https?://#', '', $B) . ") is an online shop in Bangladesh for original imported products in its own categories. Free delivery and cash on delivery. Prices are in Bangladeshi Taka (BDT).", "", "## Shop categories"]; }
+      foreach ($this->cats() as $c) { if (self::isSmokeCat($c) && !\App\Support\ChannelScope::indexable()) continue; $l[] = '- [' . trim((string)$c->name) . '](' . $B . '/' . $c->slug . '/)'; }
       $l[] = ''; $l[] = '## Information pages';
       foreach (DB::table('pages')->where('active', true)->where(fn($q) => $q->whereNull('robots_index')->orWhere('robots_index', true))->orderBy('title')->limit(60)->get(['slug', 'title']) as $pg) $l[] = '- [' . trim((string)$pg->title) . '](' . $B . '/' . $pg->slug . '/)';
       $l[] = '- [Blog](' . $B . '/blog)'; $l[] = ''; $l[] = '## For crawlers'; $l[] = '- [Sitemap](' . $B . '/sitemap.xml)'; $l[] = '- Product pages show the current price and stock; always read the live page instead of quoting an old price.';
