@@ -2009,7 +2009,7 @@ f2ca28b52b26c6e169d1de710c53821aadc7b73d public/channels/duty-free-dubai/logo/he
 05df4c7b8dec54883d17875321252777afd691c5 public/channels/duty-free-dubai/logo/pwa-512.png
 649d1420b466f8099d8b02ce5d9014bf1948bf92 resources/channels/duty-free-dubai/views/store/theme_foot.blade.php
 05ccbeb57f1d586e2801b793bc4daf95abdb17c5 database/migrations/2026_11_28_160000_dubai_channel_live_catalogue.php
-228638be5008522aa6b447141452662d283e78b9 public/channels/duty-free-dubai/css/base.css
+ba6dee50ad6307dc3a172be728905880b9a15d16 public/channels/duty-free-dubai/css/base.css
 f63a269da8fd145848e8997695873157a7c3d020 public/channels/duty-free-dubai/css/flow.css
 0f2abd9111ba7901e3d6e77f191ab755d6711e59 public/channels/duty-free-dubai/js/app.js
 369706c0479ca1dbfea7abb4217eb13d12b07a96 public/channels/duty-free-dubai/js/core.js
