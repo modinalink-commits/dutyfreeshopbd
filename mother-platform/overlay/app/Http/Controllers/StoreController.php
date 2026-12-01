@@ -48,7 +48,7 @@ class StoreController extends Controller {
   public static function url($p): string {
     if (!empty($p->path_slug) && !empty($p->category_id)) {
       $cs = self::rem('store.catslugs', 300, fn() => DB::table('categories')->whereNotNull('slug')->pluck('slug','id')->all())[$p->category_id] ?? null;
-      if ($cs) { $ch = trim((string)($p->sub_sub ?? '')) !== '' ? \App\Support\Slugs::slug($p->sub_sub, 60) : ''; return '/'.$cs.'/'.\App\Support\Slugs::subSlug($p->sub ?? null).($ch !== '' ? '/'.$ch : '').'/'.$p->path_slug; }
+      if ($cs) { $ss = \App\Support\Slugs::cleanSubSub($p->sub_sub ?? null); $ch = $ss !== '' ? \App\Support\Slugs::slug($ss, 60) : ''; return '/'.$cs.'/'.\App\Support\Slugs::subSlug($p->sub ?? null).($ch !== '' ? '/'.$ch : '').'/'.$p->path_slug; }
     }
     return '/p/'.($p->ext_id ?? 'm'.$p->id).'-'.self::slugOf($p->name).'/';
   }

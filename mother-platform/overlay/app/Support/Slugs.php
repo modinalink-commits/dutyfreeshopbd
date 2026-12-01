@@ -9,6 +9,8 @@ class Slugs {
     return $s;
   }
   public static function subSlug(?string $sub): string { $s = self::slug($sub, 60); return $s !== '' ? $s : 'other'; }
+  /** Guards against a child-category value that is blank, or the literal text "null" (bad data from a past import/cleanup), so it never gets slugified into a dead "/null" URL segment. */
+  public static function cleanSubSub($v): string { $s = trim((string)($v ?? '')); return (($s === '') || (strcasecmp($s, 'null') === 0)) ? '' : $s; }
   /** SQL that yields the same slug as subSlug() for the products.sub column. */
   public static function subSql(): string { return "coalesce(nullif(trim(both '-' from regexp_replace(lower(coalesce(sub,'')), '[^a-z0-9]+', '-', 'g')), ''), 'other')"; }
   private static function key($cat, $sub, $slug): string { return ($cat ?? 0).'|'.self::subSlug($sub).'|'.$slug; }
