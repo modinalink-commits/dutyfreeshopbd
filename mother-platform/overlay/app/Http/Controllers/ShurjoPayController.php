@@ -67,12 +67,20 @@ class ShurjoPayController extends Controller {
   public static function sweep(int $limit = 20): int {
     if (!\App\Support\ShurjoPay::enabled()) return 0;
     $n = 0;
-    $rows = DB::table('orders')->where('pay_status', 'Awaiting Payment')->whereNotNull('sp_order_id')->where('sp_order_id', '<>', '')->where('updated_at', '<', now()->subMinutes(2))->where('created_at', '>', now()->subDays(3))->orderBy('id')->limit($limit)->get();
+    // Newest first, and every order is re-checked at most once every 3 minutes: orders the customer abandoned never leave "Awaiting Payment",
+    // so a fixed oldest-first list let them fill every slot and a customer who paid but did not come back (e.g. 108716) was never looked at.
+    $rows = DB::table('orders')->where('pay_status', 'Awaiting Payment')->whereNotNull('sp_order_id')->where('sp_order_id', '<>', '')->where('updated_at', '<', now()->subMinutes(2))->where('created_at', '>', now()->subDays(3))->orderByDesc('id')->limit(60)->get();
+    $checked = 0;
     foreach ($rows as $o) {
+      if ($checked >= $limit) break;
+      if (!\Illuminate\Support\Facades\Cache::add('sp.chk.' . $o->id, 1, 180)) continue;
+      $checked++;
       $v = \App\Support\ShurjoPay::verify((string)$o->sp_order_id);
       if (!$v) continue;
       $code = (string)($v['sp_code'] ?? '');
-      if ($code === '1000' && abs((float)($v['amount'] ?? $v['payable_amount'] ?? 0) - (float)$o->total) < 1.0) { if (self::settle($o, $v, (string)$o->sp_order_id)) $n++; }
+      $amt = (float)($v['amount'] ?? $v['payable_amount'] ?? 0);
+      if ($code === '1000' && abs($amt - (float)$o->total) < 1.0) { if (self::settle($o, $v, (string)$o->sp_order_id)) $n++; }
+      elseif ($code === '1000') { if (\Illuminate\Support\Facades\Cache::add('sp.mm.' . $o->id, 1, 86400)) self::note($o, 'ShurjoPay says paid, but the amount ('.$amt.') does not match the order total ('.(float)$o->total.'). Not verified automatically: please check.'); }
       elseif ($code === '1002') { DB::table('orders')->where('id', $o->id)->where('pay_status', 'Awaiting Payment')->update(['pay_status' => 'Cancelled', 'updated_at' => now()]); self::note($o, 'ShurjoPay payment cancelled (code 1002)'); }
     }
     return $n;
