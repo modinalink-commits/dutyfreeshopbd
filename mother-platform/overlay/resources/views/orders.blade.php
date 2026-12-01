@@ -73,6 +73,7 @@ var bk=document.getElementById('bulk');if(bk)bk.addEventListener('submit',functi
 <form method="post" action="/admin/orders/bulk" id="bulk">@csrf
 <style id="ord-mobile">
 @media(max-width:900px){
+.oc{height:auto!important;min-height:0!important}.oc>form#bulk{flex:none!important}.oc>form#bulk>.otw{flex:none!important;max-height:none!important}
 .otw,.otw .mc-ts,.otw .mc-sbox{overflow:visible!important;max-height:none!important}
 table.ordt,table.ordt tbody{display:block;width:100%}
 table.ordt thead{display:none}
