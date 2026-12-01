@@ -865,6 +865,13 @@ class ChatController extends Controller {
         } elseif ($obj === 'whatsapp_business_account') {
           foreach ($e['changes'] ?? [] as $c) {
             $v = $c['value'] ?? []; $names = [];
+            // Owner 1 Dec 2026: a WhatsApp number that is not connected in Chat Settings (the old 01872404040) must never put messages, calls or echoes into the inbox. Delivery receipts are still recorded.
+            $wpid0 = (string)($v['metadata']['phone_number_id'] ?? '');
+            if ($wpid0 !== '' && $wpid0 !== (string)Chat::sec('chat_wa_phone_id') && !DB::table('chat_wa_numbers')->where('phone_id', $wpid0)->exists()) {
+              foreach ($v['statuses'] ?? [] as $stt0) \App\Support\OrderWaConfirm::status((array)$stt0);
+              try { \Log::info('chat.wa.ignored_unconnected_number', ['phone_id' => $wpid0, 'field' => $c['field'] ?? null, 'messages' => count($v['messages'] ?? []), 'echoes' => count($v['message_echoes'] ?? []), 'history' => count($v['history'] ?? [])]); } catch (\Throwable $e) {}
+              continue;
+            }
             if (($c['field'] ?? '') === 'calls') { \App\Support\WaCalls::hook((array)$v); continue; } // WhatsApp call events (owner 16 Nov 2026)
             $wpid = (string)($v['metadata']['phone_number_id'] ?? ''); [$wtok, ] = Chat::waCred($wpid); $wref = ($wpid !== '' && $wpid !== (string)Chat::sec('chat_wa_phone_id') && DB::table('chat_wa_numbers')->where('phone_id', $wpid)->exists()) ? $wpid : null;
             foreach ($v['contacts'] ?? [] as $ct) $names[$ct['wa_id'] ?? ''] = $ct['profile']['name'] ?? null;
