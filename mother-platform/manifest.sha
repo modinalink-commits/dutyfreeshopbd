@@ -52,13 +52,13 @@ e92c5075c5266882f35b3a3e18bfe14f44d16178 resources/views/report_details.blade.ph
 2f840d53881d8aeaf0c5959161774787e5f540bc database/migrations/2026_10_31_000005_storefront.php
 03d797d8a164509d198bf294374b87f67071c968 app/Console/Commands/MotherSyncFeed.php
 69fea07d5dc90ef812b3d8f9d79c2109de84bdfd app/Console/Commands/MotherGuard.php
-8b81d8717cdbfda78799942a753c136118e04bf1 app/Http/Controllers/StoreController.php
+67c84a3064d4a85f2672975db7d29c86b781dbd2 app/Http/Controllers/StoreController.php
 a17c2e3ce9064c2458ede910a325849cdf783e3c resources/views/store/layout.blade.php
 80d4fbcccf85561a18b9ea7f3555139732832941 resources/views/store/card.blade.php
 4a5eb7ee8d7960886fcb97c690bbb604ec69eb1f resources/views/store/home_sec.blade.php
 b347b49acb15111b870698ac27cfe4de0b3eda52 resources/views/store/home.blade.php
 94f2cbd77b6dd59f371ed09133bfb9d25c1b53cb resources/views/store/category.blade.php
-5c8e8827c6c7003ac0b62c41d8e446e8cb71916c resources/views/store/product.blade.php
+582944b8032d2fdf4ecebe26fe399132056a1609 resources/views/store/product.blade.php
 bb3768d278e3bf05865aa4877098a62d0d5039dc resources/views/store/search.blade.php
 5c5119931bc126cf9415b33585f8e94e03a9c8cf resources/views/store/track.blade.php
 347bb6ef69d6bd1da1bf7d431a5d70cf1a6ec564 resources/views/store/page.blade.php
@@ -122,7 +122,7 @@ c3031e77b500dff351e6414514861a1476fca325 app/Support/CustomerIntel.php
 a079f72ed01431b3ad34e7ac97f5bfb697427104 resources/views/cust_intel.blade.php
 9c15797c319d94931467e8c07b2e02e167d144f0 database/migrations/2026_10_31_000016_order_email_field.php
 e104218e4a5fc238e102f0a6940b693183a889d3 public/pay/shurjopay.png
-d5a24ae4f8caaeb3f3dd533d105548b85ef813b5 app/Support/Slugs.php
+f61dc9b092b6ab182ba1e0be49c728f27148756b app/Support/Slugs.php
 1d3729bfb9642ac5342ed106f22b0ff7c4592e26 database/migrations/2026_10_31_000017_product_path_slug.php
 01820fcb2535cd0479da18eca8f8b76796301620 public/pay/shurjopay-dark.png
 da822138f65b3e7b343fd2d32294911946082953 app/Http/Controllers/UploadController.php
@@ -2009,8 +2009,8 @@ f2ca28b52b26c6e169d1de710c53821aadc7b73d public/channels/duty-free-dubai/logo/he
 05df4c7b8dec54883d17875321252777afd691c5 public/channels/duty-free-dubai/logo/pwa-512.png
 649d1420b466f8099d8b02ce5d9014bf1948bf92 resources/channels/duty-free-dubai/views/store/theme_foot.blade.php
 05ccbeb57f1d586e2801b793bc4daf95abdb17c5 database/migrations/2026_11_28_160000_dubai_channel_live_catalogue.php
-ba6dee50ad6307dc3a172be728905880b9a15d16 public/channels/duty-free-dubai/css/base.css
-f63a269da8fd145848e8997695873157a7c3d020 public/channels/duty-free-dubai/css/flow.css
+6b49207b741fabfee3241fe6a62ae6bb8923662e public/channels/duty-free-dubai/css/base.css
+6504d26775b1cd1481e2418a8c3939e76cfa0c57 public/channels/duty-free-dubai/css/flow.css
 0f2abd9111ba7901e3d6e77f191ab755d6711e59 public/channels/duty-free-dubai/js/app.js
 369706c0479ca1dbfea7abb4217eb13d12b07a96 public/channels/duty-free-dubai/js/core.js
 0bd3012003d4c006f7f998a3e873b86698cfd886 public/channels/duty-free-dubai/js/pages/cart.js
