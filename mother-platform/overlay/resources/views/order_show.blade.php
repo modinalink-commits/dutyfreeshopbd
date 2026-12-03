@@ -63,7 +63,7 @@ try {
 @php $ev = \DB::table('courier_events')->where('order_id',$o->id)->orderBy('id')->get(); @endphp
 @if($ev->count())<table><thead><tr><th>Time</th><th>Courier status</th><th>Stage</th></tr></thead><tbody>@foreach($ev as $e)<tr><td>{{ \Carbon\Carbon::parse($e->happened_at)->timezone('Asia/Dhaka')->format('d M H:i') }}</td><td>{{ $e->status }}</td><td>{{ $e->stage }}</td></tr>@endforeach</tbody></table>@endif
 <form method="post" action="/admin/orders/{{ $o->id }}/{{ ['Carrybee'=>'carrybee','RedX'=>'redx','Steadfast'=>'steadfast'][$o->courier] ?? 'courier' }}-refresh" style="margin:8px 0 0">@csrf<button class="g">Refresh status</button></form>
-@else<p style="font-size:13px;color:#6B7280">Collect ৳{{ number_format($o->total) }} from {{ $o->customer_name }} ({{ $o->phone }}).</p>
+@else<p style="font-size:13px;color:#6B7280">Collect ৳{{ number_format(\App\Support\PaymentSettle::cod($o)) }} from {{ $o->customer_name }} ({{ $o->phone }}).</p>
 @php
 $__cr = \DB::table('couriers')->pluck('active','name')->all();
 $__ca = [];
