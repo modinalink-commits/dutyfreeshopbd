@@ -2060,3 +2060,7 @@ public/office/sakib.webp
 app/Support/AiUsage.php
 app/Support/OfficeDepts.php
 database/migrations/2026_12_03_100000_live_office_hub.php
+app/Support/MarketingHub.php
+app/Http/Controllers/MarketingHubController.php
+resources/views/marketing_hub.blade.php
+database/migrations/2026_12_03_180000_marketing_hub.php

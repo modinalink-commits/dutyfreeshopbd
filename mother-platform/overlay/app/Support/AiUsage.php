@@ -30,7 +30,7 @@ class AiUsage {
     } catch (\Throwable $e) {}
   }
   private static function agent(): string {
-    $map = ['AiChat' => 'Support AI (চ্যাট)', 'Chat' => 'চ্যাট · ছবি চেনা', 'AiBrief' => 'AI ব্রিফ', 'AiMemory' => 'AI মেমরি', 'PayProof' => 'পেমেন্ট প্রুফ যাচাই', 'ProductImageAIService' => 'প্রোডাক্ট ছবি AI', 'AiLearn' => 'AI শেখা', 'AiVerify' => 'অর্ডার যাচাই AI', 'AiAgent' => 'AI এজেন্ট'];
+    $map = ['MarketingHub' => 'মার্কেটিং AI', 'AiChat' => 'Support AI (চ্যাট)', 'Chat' => 'চ্যাট · ছবি চেনা', 'AiBrief' => 'AI ব্রিফ', 'AiMemory' => 'AI মেমরি', 'PayProof' => 'পেমেন্ট প্রুফ যাচাই', 'ProductImageAIService' => 'প্রোডাক্ট ছবি AI', 'AiLearn' => 'AI শেখা', 'AiVerify' => 'অর্ডার যাচাই AI', 'AiAgent' => 'AI এজেন্ট'];
     foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 14) as $f) { $c = isset($f['class']) ? substr(strrchr('\\' . $f['class'], '\\'), 1) : ''; if ($c !== '' && isset($map[$c])) return $map[$c]; }
     return 'অন্যান্য AI';
   }

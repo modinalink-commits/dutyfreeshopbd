@@ -34,8 +34,8 @@ class OfficeDepts {
       'flow' => ['ক্যাম্পেইন তৈরি (SMS / WhatsApp / Push / ভয়েস)', 'অডিয়েন্স = সেগমেন্ট + অপ্ট-আউট বাদ', 'অ্যাডমিন অনুমোদন', 'পাঠানো → ডেলিভারি স্ট্যাটাস', 'অর্ডার/রাজস্ব মিলিয়ে ফলাফল'],
       'does' => ['সব চ্যানেলের ক্যাম্পেইন এক ডেস্কে দেখায়', 'একই গ্রাহককে বারবার মেসেজ যাচ্ছে কিনা দেখে', 'চলমান ক্যাম্পেইনের অবস্থা জানায়'],
       'analysis' => ['চ্যানেল অনুযায়ী পাঠানো ও ডেলিভার হার', 'অর্ডার প্রতি বিজ্ঞাপন খরচ', 'কোন ক্যাম্পেইনে লাভ হয়েছে (ক্যাম্পেইন লাভ পেজ)'],
-      'setup' => [$step('SMS ক্যাম্পেইন', self::t('sms_campaigns')), $step('WhatsApp ক্যাম্পেইন', self::t('wa_campaigns')), $step('Push ক্যাম্পেইন', self::t('push_campaigns')), $step('Meta খরচ লেজারে স্বয়ংক্রিয়', (bool)self::q(fn() => MetaAdExpense::on())), $step('ক্রিয়েটিভ/ছবির আলাদা পাইপলাইন', false)],
-      'links' => [['ক্যাম্পেইন', '/admin/campaigns'], ['SMS', '/admin/sms'], ['WhatsApp', '/admin/whatsapp/campaigns'], ['পুশ', '/admin/push']]];
+      'setup' => [$step('SMS ক্যাম্পেইন', self::t('sms_campaigns')), $step('WhatsApp ক্যাম্পেইন', self::t('wa_campaigns')), $step('Push ক্যাম্পেইন', self::t('push_campaigns')), $step('Meta খরচ লেজারে স্বয়ংক্রিয়', (bool)self::q(fn() => MetaAdExpense::on())), $step('ক্রিয়েটিভ পাইপলাইন (Claude খসড়া → অনুমোদন)', self::t('marketing_creatives')), $step('সাপ্তাহিক খসড়া শিডিউল (সোমবার ১০টা)', self::t('marketing_creatives'))],
+      'links' => [['ক্রিয়েটিভ পাইপলাইন', '/admin/marketing-hub'], ['ক্যাম্পেইন', '/admin/campaigns'], ['SMS', '/admin/sms'], ['WhatsApp', '/admin/whatsapp/campaigns'], ['পুশ', '/admin/push']]];
 
     // ---- 2. SEO
     $gsc = (bool)self::q(fn() => GoogleSeo::key()); $nf = self::q(fn() => (int)DB::table('not_found_log')->where('fixed', false)->where('last_seen', '>=', now()->subDays(7))->count());
@@ -96,11 +96,11 @@ class OfficeDepts {
     $out[] = ['id' => 'adsan', 'name' => 'ক্যাম্পেইন অ্যানালাইসিস', 'status' => $sp30 !== null && $sp30 > 0 ? 'part' : 'ready', 'owner' => 'marketing',
       'kpis' => [['Meta খরচ (৭ দিন)', self::tk($sp7)], ['Meta খরচ (এই মাস)', self::tk($spm)], ['সফল অর্ডার (৩০ দিন)', self::nn($ord30)], ['অর্ডার প্রতি খরচ (৩০ দিন)', self::tk($cpo)]],
       'insights' => array_values(array_filter([$cpo !== null ? 'অর্ডার প্রতি বিজ্ঞাপন খরচ ' . self::tk($cpo) . ' — প্রোডাক্টের মার্জিনের সাথে মিলিয়ে দেখুন' : null, 'TikTok বিজ্ঞাপনের খরচ এখনো লেজারে আসে না'])),
-      'flow' => ['Meta বিজ্ঞাপন অ্যাকাউন্ট থেকে দৈনিক খরচ (স্বয়ংক্রিয়, লেজারে "Meta Ads")', 'অর্ডারের উৎস ও Pixel/CAPI ইভেন্ট', 'খরচ ÷ সফল (ডেলিভার্ড) অর্ডার', 'দুর্বল বিজ্ঞাপনের তালিকা (অনুমোদনসহ)'],
+      'flow' => ['বিজ্ঞাপন-ওয়ারি ROAS: Meta Insights প্রতি ২ ঘণ্টায় ডেটাবেসে, সকাল ৯টায় Claude রিভিউ (শুধু পরামর্শ)', 'Meta বিজ্ঞাপন অ্যাকাউন্ট থেকে দৈনিক খরচ (স্বয়ংক্রিয়, লেজারে "Meta Ads")', 'অর্ডারের উৎস ও Pixel/CAPI ইভেন্ট', 'খরচ ÷ সফল (ডেলিভার্ড) অর্ডার', 'দুর্বল বিজ্ঞাপনের তালিকা (অনুমোদনসহ)'],
       'does' => ['দৈনিক বিজ্ঞাপন খরচ হিসাবের খাতায় তোলে', 'বিজ্ঞাপন খরচ লাভ থেকে বাদ দেয়'],
       'analysis' => ['ROAS ও অর্ডার প্রতি খরচ', 'ডেলিভার্ড বনাম রিটার্ন/বাতিল অর্ডার (গুণগত মান)', 'বিজ্ঞাপন-ওয়ারি ফলাফল — Meta Insights সংযোগে'],
-      'setup' => [$step('Meta খরচ লেজারে স্বয়ংক্রিয়', (bool)self::q(fn() => MetaAdExpense::on())), $step('Meta Pixel + CAPI', true), $step('বিজ্ঞাপন-ওয়ারি ROAS পাইপলাইন (Insights → ডেটাবেস)', false), $step('TikTok খরচ', false)],
-      'links' => [['ক্যাম্পেইন লাভ', '/admin/campaigns'], ['Sales Funnel', '/admin/funnel']]];
+      'setup' => [$step('Meta খরচ লেজারে স্বয়ংক্রিয়', (bool)self::q(fn() => MetaAdExpense::on())), $step('Meta Pixel + CAPI', true), $step('বিজ্ঞাপন-ওয়ারি ROAS পাইপলাইন (Insights → ডেটাবেস, প্রতি ২ ঘণ্টায়)', self::t('ad_insights_daily')), $step('দৈনিক AI বিজ্ঞাপন রিভিউ (সকাল ৯টা)', self::t('marketing_reports')), $step('TikTok খরচ হাতে এন্ট্রি', self::t('tiktok_spend_daily')), $step('TikTok খরচ স্বয়ংক্রিয় (টোকেন সংযুক্ত নয়)', false)],
+      'links' => [['মার্কেটিং হাব (ROAS · TikTok)', '/admin/marketing-hub'], ['ক্যাম্পেইন লাভ', '/admin/campaigns'], ['Sales Funnel', '/admin/funnel']]];
 
     // ---- 7. Social posts
     $cm7 = self::q(fn() => DB::table('chat_comments')->where('created_at', '>=', $u7)->selectRaw("count(*) n, sum(case when status='replied' then 1 else 0 end) r")->first());
@@ -111,8 +111,8 @@ class OfficeDepts {
       'flow' => ['পেজ সংযোগ (আছে) → কমেন্ট ও মেসেজ ইনবক্সে', 'কমেন্ট স্বয়ংক্রিয় উত্তর নিয়ম', 'পোস্ট পরিকল্পনা → অনুমোদন → শিডিউল (বাকি)'],
       'does' => ['পেজের কমেন্ট ধরে টেমপ্লেট অনুযায়ী উত্তর দেয়', 'ব্লগ স্বয়ংক্রিয় প্রকাশ'],
       'analysis' => ['কোন পোস্টে বেশি কমেন্ট/লিড', 'কমেন্ট থেকে অর্ডারে রূপান্তর', 'উত্তর দেওয়ার গড় সময়'],
-      'setup' => [$step('Facebook পেজ সংযোগ', (bool)$pg), $step('কমেন্ট স্বয়ংক্রিয় উত্তর', self::t('chat_comments')), $step('পোস্ট শিডিউলার (পেজে পোস্ট)', false), $step('পোস্ট-ওয়ারি রিচ/এনগেজমেন্ট পড়া', false)],
-      'links' => [['কমেন্ট', '/admin/chat/comments'], ['চ্যাট সেটিংস', '/admin/chat-settings']]];
+      'setup' => [$step('Facebook পেজ সংযোগ', (bool)$pg), $step('কমেন্ট স্বয়ংক্রিয় উত্তর', self::t('chat_comments')), $step('পোস্ট শিডিউলার (পেজে পোস্ট, প্রতি মিনিটে)', self::t('social_posts')), $step('পোস্ট-ওয়ারি রিচ/এনগেজমেন্ট পড়া (প্রতি ৩ ঘণ্টায়)', self::t('social_posts'))],
+      'links' => [['পোস্ট শিডিউলার', '/admin/marketing-hub'], ['কমেন্ট', '/admin/chat/comments'], ['চ্যাট সেটিংস', '/admin/chat-settings']]];
 
     // ---- 8. Compliance & legal
     $cd = self::q(fn() => DB::table('compliance_documents')->where('status', 'active')->get(['id', 'name', 'kind', 'number', 'expires_on']));
