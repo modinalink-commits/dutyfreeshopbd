@@ -2057,3 +2057,6 @@ public/office/recharge.webp
 public/office/research.webp
 public/office/robot.webp
 public/office/sakib.webp
+app/Support/AiUsage.php
+app/Support/OfficeDepts.php
+database/migrations/2026_12_03_100000_live_office_hub.php

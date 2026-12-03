@@ -166,6 +166,14 @@ td.r,th.r{text-align:right}
 @keyframes amK{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(2%,-3%) rotate(-3deg)}}
 @keyframes amR{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg) translateY(-3%)}}
 @media (prefers-reduced-motion:reduce){.pf .fg,.pf .hd,.pf .am{animation:none!important}}
+.dbtn{all:unset;box-sizing:border-box;display:block;border:1px solid #E1EAF0;border-radius:10px;padding:9px 12px;background:#F6F9FB;cursor:pointer}.dbtn:hover{border-color:var(--teal)}.dbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.dbtn .r{display:flex;justify-content:space-between;gap:6px}.dbtn b{font-size:14px}.dbtn .s{font-size:12px;color:var(--mut);margin-top:3px}
+.ch.p{background:#FFF4E0;color:var(--wait)}.ch.r{background:#E8EEF8;color:var(--ai)}
+.mo{position:fixed;inset:0;background:rgba(10,30,45,.45);z-index:50;display:flex;justify-content:flex-end}.mo[hidden]{display:none}
+.mb{background:#fff;width:min(720px,100%);height:100%;overflow:auto;padding:22px 24px;position:relative}
+.mx{position:absolute;top:12px;right:14px;border:1px solid var(--bd);background:#fff;border-radius:8px;width:32px;height:32px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}@media(max-width:700px){.g2{grid-template-columns:1fr}}
+.dl{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.55}.dl.chk{list-style:none;padding-left:0}.dl.chk li.ok{color:var(--ok)}.dl.chk li.no{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -200,11 +208,12 @@ td.r,th.r{text-align:right}
 
   <section class="card sec cost" id="costsec">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>খরচ ও বেতন কেন্দ্র</h2><div class="n" style="color:#B42318;font-weight:600;margin-top:2px">শুধু অ্যাডমিন দেখতে পারে · সব সংখ্যা ডাটাবেস থেকে</div></div>
-      <div class="seg" id="ctabs"><button data-c="salary" aria-pressed="true">বেতন</button><button data-c="expense" aria-pressed="false">এই মাসের খরচ</button><button data-c="ai" aria-pressed="false">AI / API</button></div></div>
+      <div class="seg" id="ctabs"><button data-c="salary" aria-pressed="true">বেতন</button><button data-c="expense" aria-pressed="false">এই মাসের খরচ</button><button data-c="ads" aria-pressed="false">বিজ্ঞাপন</button><button data-c="ai" aria-pressed="false">AI / API</button></div></div>
     <div class="csum" id="csum"></div>
     <div class="tw" id="ctable"></div>
   </section>
 </main>
+<div id="dm" class="mo" hidden><div class="mb" role="dialog" aria-modal="true" aria-label="বিভাগের বিস্তারিত"><button id="dmx" class="mx" aria-label="বন্ধ করুন">✕</button><div id="dmb"></div></div></div>
 
 <script>
 const NUM=n=>new Intl.NumberFormat('bn-BD').format(n);
@@ -231,12 +240,13 @@ const DESKS=[
  {id:'mehedi',name:'মেহেদী',role:'Packing Desk',kind:'human',x:87,y:46,links:[['প্যাকিং স্ক্যান','/admin/packing-scan'],['অর্ডার','/admin/orders']]},
  {id:'islam',name:'ইসলাম',role:'Courier Handover',kind:'human',x:94,y:44,links:[['কুরিয়ার','/admin/courier'],['প্যাকিং স্ক্যান','/admin/packing-scan']]}
 ];
+const DEPT_OF={marketing:'marketing',followai:'followai',ceo:'legal',admin:'aiapi'};
 let LIVE=null,filter='all',sel='sakib',mode='desk',ctab='salary';
 const byId=id=>DESKS.find(d=>d.id===id);
 function view(d){ // desk merged with live data
   const L=LIVE||{};const s=(L.staff||[]).find(x=>x.key===d.id)||(L.ai||[]).find(x=>x.key===d.id)||null;
   const o={d,s,name:(s&&s.name)||d.name,state:'off',task:'',ref:'—',at:0,mon:null,uid:s&&s.uid};
-  if(d.nosrc){o.state='nosrc';o.task='কাজের উৎস সংযুক্ত নয়';return o;}
+  if(d.id==='marketing'){const dm=deptBy('marketing'),run=dm&&dm.raw?dm.raw.running:null;o.state=run>0?'work':'wait';o.task=run>0?'চলমান/নির্ধারিত SMS ক্যাম্পেইন: '+NUM(run):'এখন কোনো চলমান ক্যাম্পেইন নেই';o.ref='মার্কেটিং ডেস্ক';return o;}
   if(d.desk){const t=tasksFor(d.id);o.state=t.length?'work':'wait';o.task=t.length?t[0].title:'কোনো কাজ দেওয়া নেই';o.at=0;return o;}
   if(!s){o.state=LIVE?'off':'wait';o.task=LIVE?'এই মুহূর্তে লগ নেই':'লোড হচ্ছে…';return o;}
   o.state=s.state==='working'?'work':s.state==='offline'?'off':s.state==='away'||s.state==='break'?'away':'wait';
@@ -244,6 +254,7 @@ function view(d){ // desk merged with live data
   o.ref=s.ref||'—';o.at=(s.last||s.at||0)*1000;
   if(d.kind==='human'&&s.page!==undefined)o.mon={page:s.page,page_min:s.page_min,seen_min:s.seen_min,active_min:s.active_min,first:s.first,chat_wait:s.chat_wait};
   return o;}
+function deptBy(id){return((LIVE&&LIVE.depts)||[]).find(x=>x.id===id);}
 function tasksFor(id){const d=byId(id);return((LIVE&&LIVE.tasks)||[]).filter(t=>t.key===id);}
 function stInfo(v){const k=v.d.kind;
   if(v.state==='work')return[k==='ai'?'AI কাজ করছে':'কাজ করছেন',k==='ai'?COL.work_a:COL.work_h];
@@ -278,9 +289,10 @@ function renderSide(){const el=document.getElementById('side');let h='';
     <div class="lkrow">${d.links.map(l=>`<a class="lk" href="${l[1]}" target="_blank" rel="noopener">${l[0]} ↗</a>`).join('')}</div>
     <dl><div><dt>বর্তমান কাজ</dt><dd>${esc(v.task)}</dd></div><div><dt>রেফারেন্স</dt><dd>${esc(v.ref)}</dd></div><div><dt>শেষ কাজ · ঢাকা</dt><dd>${v.at?TF.format(new Date(v.at)):'—'}</dd></div>`+
     (m?`<div><dt>মনিটর · এখন খোলা পেজ</dt><dd>${esc(m.page||'—')}${m.page_min!=null?' · '+MIN(m.page_min):''}</dd></div><div><dt>আজ সক্রিয় সময়</dt><dd>${MIN(m.active_min)}${m.first?' · প্রথম লগইন '+esc(m.first):''}</dd></div><div><dt>সর্বশেষ দেখা গেছে</dt><dd>${m.seen_min==null?'—':(m.seen_min<1?'এইমাত্র':MIN(m.seen_min)+' আগে')}</dd></div>`+(m.chat_wait?`<div><dt>উত্তরের অপেক্ষায় চ্যাট</dt><dd>${NUM(m.chat_wait)}</dd></div>`:''):'')+`</dl>
-    <div class="sub"><h3>দেওয়া কাজ (${NUM(tk.length)})</h3>${tk.map(taskRow).join('')||'<div class="na">কোনো খোলা কাজ নেই</div>'}<button class="btn pri" style="margin-top:8px" id="assignhere">＋ ${esc(v.name)}-কে কাজ দিন</button></div>`;}
+    ${DEPT_OF[d.id]?`<button class="btn" style="margin-top:10px" data-dept="${DEPT_OF[d.id]}">বিভাগের সংযোগ ও বিশ্লেষণ ↗</button>`:''}<div class="sub"><h3>দেওয়া কাজ (${NUM(tk.length)})</h3>${tk.map(taskRow).join('')||'<div class="na">কোনো খোলা কাজ নেই</div>'}<button class="btn pri" style="margin-top:8px" id="assignhere">＋ ${esc(v.name)}-কে কাজ দিন</button></div>`;}
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;bind();}}
 function bind(){
+  document.querySelectorAll('[data-dept]').forEach(b=>b.onclick=()=>openDept(b.dataset.dept));
   const a=document.getElementById('assignhere');if(a)a.onclick=()=>{const d=byId(sel),v=view(d);window.__pre=v.uid?'u'+v.uid:(d.id==='research'||d.id==='recharge'?d.id:'');mode='assign';renderSide();};
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{try{await post('/admin/live-office/task/'+b.dataset.t,{status:b.dataset.s});await poll();}catch(e){}});
   const g=document.getElementById('tf_go');if(!g)return;
@@ -291,17 +303,42 @@ function bind(){
 async function post(url,body){const r=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(j.errors&&Object.values(j.errors)[0][0])||'ব্যর্থ');return j;}
 function renderTasks(){const T=(LIVE&&LIVE.tasks)||[];const h=T.slice(0,8).map(t=>{const who=t.key&&byId(t.key)?view(byId(t.key)).name:'—';return `<div class="tkrow"><b>${esc(t.title)}</b><div>${esc(who)} · ${PRI[t.prio]||esc(t.prio)}</div></div>`}).join('')||'<div class="na">কোনো খোলা কাজ নেই। “＋ কাজ দিন” চাপুন।</div>';const e=document.getElementById('tasks');if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h;}}
 function renderFeed(){const ev=(LIVE&&LIVE.events)||[];document.getElementById('feed').innerHTML=ev.slice(0,6).map(e=>`<li><span class="d"></span><div class="m"><b>${esc(e.who)}</b><div>${esc(e.text)}</div></div><time>${TF.format(new Date(e.t*1000))}</time></li>`).join('')||'<li class="na">অপেক্ষা…</li>';}
+const STAT={live:['সংযুক্ত','y'],part:['আংশিক সংযুক্ত','p'],ready:['সেটআপ প্রস্তুত','r']};
+const BASE=[['call','কল সেন্টার','PBX ও WhatsApp কল · স্টাফ মনিটরে'],['orders','অর্ডার ডেস্ক',null],['courier','কুরিয়ার ও ডিসপ্যাচ',null],['accounts','হিসাব ও পেমেন্ট',null],['hr','এইচআর ও পে-রোল',null]];
 function renderDeps(){const L=LIVE||{},st=L.stage||{},C=L.cost||{};
-  const R=[['কল সেন্টার',1,'PBX ও WhatsApp কল · স্টাফের পেজ মনিটরে দেখা যায়'],['অর্ডার ডেস্ক',1,'নিউ '+nv(st.new)+' · পেন্ডিং '+nv(st.pending)],['কুরিয়ার ও ডিসপ্যাচ',1,'আজ প্যাক/শিপমেন্ট '+nv(L.packed_today)],['হিসাব ও পেমেন্ট',1,'এই মাসের খরচ '+(C.expense_total==null?'—':TK(C.expense_total))],['এইচআর ও পে-রোল',1,'সক্রিয় কর্মী '+nv(C.staff_n)+' · মাসিক বেতন '+(C.salary_total==null?'—':TK(C.salary_total))],
-   ['এসইও',0,'Search Console'],['ওয়েবসাইট ও ডেভেলপমেন্ট',0,'ডিপ্লয় লগ'],['রিটার্ন ও অভিযোগ',0,'রিটার্ন মডিউল'],['রেফারেল ও অ্যাফিলিয়েট',0,'রেফারেল মডিউল'],['ক্যাম্পেইন অ্যানালাইসিস',0,'Meta ও TikTok'],['সোশ্যাল পোস্ট',0,'পেজ সংযোগ'],['আইন ও কমপ্লায়েন্স',0,'ডকুমেন্ট তালিকা']];
-  document.getElementById('deps').innerHTML=R.map(([n,y,s])=>`<div class="dep"><div class="r"><b>${n}</b><span class="ch ${y?'y':'n'}">${y?'সংযুক্ত':'সংযুক্ত নয়'}</span></div><div class="s">${y?esc(s):'উৎস: '+esc(s)}</div></div>`).join('');}
+  const base=[['কল সেন্টার','PBX ও WhatsApp কল · স্টাফ মনিটরে দেখা যায়'],['অর্ডার ডেস্ক','নিউ '+nv(st.new)+' · পেন্ডিং '+nv(st.pending)],['কুরিয়ার ও ডিসপ্যাচ','আজ প্যাক/শিপমেন্ট '+nv(L.packed_today)],['হিসাব ও পেমেন্ট','এই মাসের খরচ '+(C.expense_total==null?'—':TK(C.expense_total))],['এইচআর ও পে-রোল','সক্রিয় কর্মী '+nv(C.staff_n)+' · মাসিক বেতন '+(C.salary_total==null?'—':TK(C.salary_total))]];
+  const ds=(L.depts||[]);
+  document.getElementById('deps').innerHTML=base.map(([n,s])=>`<div class="dep"><div class="r"><b>${n}</b><span class="ch y">সংযুক্ত</span></div><div class="s">${esc(s)}</div></div>`).join('')+
+   ds.map(d=>{const [t,c]=STAT[d.status]||STAT.ready;return `<button class="dep dbtn" data-dept="${d.id}"><div class="r"><b>${esc(d.name)}</b><span class="ch ${c}">${t}</span></div><div class="s">${esc((d.kpis&&d.kpis[0])?d.kpis[0][0]+': '+d.kpis[0][1]:'')}</div></button>`}).join('')||'<div class="na">লোড হচ্ছে…</div>';
+  document.querySelectorAll('#deps [data-dept]').forEach(b=>b.onclick=()=>openDept(b.dataset.dept));
+  if(window.__od)renderDrawer();}
+
+function openDept(id){window.__od=id;document.getElementById('dm').hidden=false;renderDrawer();document.getElementById('dmx').focus();}
+function closeDept(){window.__od=null;document.getElementById('dm').hidden=true;}
+function renderDrawer(){const d=deptBy(window.__od);const el=document.getElementById('dmb');if(!d){el.innerHTML='<div class="na">লোড হচ্ছে…</div>';return;}
+  const [t,c]=STAT[d.status]||STAT.ready;const L=(a)=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  let h=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">${esc(d.name)}</h2><span class="ch ${c}">${t}</span></div>
+  <div class="csum" style="margin-top:12px">${(d.kpis||[]).map(k=>`<div><small>${esc(k[0])}</small><strong style="font-size:16px">${esc(k[1])}</strong></div>`).join('')}</div>`;
+  if((d.insights||[]).length)h+=`<div class="sub"><h3>এখনকার বিশ্লেষণ (আসল ডেটা থেকে)</h3><ul class="dl">${L(d.insights)}</ul></div>`;
+  h+=`<div class="g2"><div class="sub"><h3>কীভাবে সংযোগ হবে</h3><ol class="dl">${L(d.flow)}</ol></div><div class="sub"><h3>কী কাজ করবে</h3><ul class="dl">${L(d.does)}</ul></div></div>
+  <div class="g2"><div class="sub"><h3>কী অ্যানালাইসিস করবে</h3><ul class="dl">${L(d.analysis)}</ul></div>
+  <div class="sub"><h3>সেটআপ অবস্থা</h3><ul class="dl chk">${(d.setup||[]).map(x=>`<li class="${x.ok?'ok':'no'}">${x.ok?'✓':'○'} ${esc(x.t)}</li>`).join('')}</ul></div></div>`;
+  if(d.id==='legal'){h+=`<div class="sub"><h3>নথি</h3>${(d.docs||[]).map(x=>`<div class="trow"><b>${esc(x.name)}</b> <span class="chip">${esc(x.kind)}</span> ${x.number?'· '+esc(x.number):''}<div style="font-size:11px;color:var(--mut)">মেয়াদ: ${x.expires?esc(x.expires):'নির্ধারিত নয়'} <button data-arch="${x.id}" style="margin-left:6px">আর্কাইভ</button></div></div>`).join('')||'<div class="na">এখনো কোনো নথি যোগ হয়নি (কোনো নথি আগে থেকে ভরা নেই)</div>'}
+   <div class="panel" style="padding:8px 0 0"><label class="fl2" for="dn">নথির নাম (যেমন: ট্রেড লাইসেন্স)</label><input id="dn" maxlength="160"><label class="fl2" for="dk">ধরন</label><select id="dk"><option value="license">লাইসেন্স</option><option value="tax">কর (TIN/VAT)</option><option value="registration">নিবন্ধন (DBID ইত্যাদি)</option><option value="bank">ব্যাংক</option><option value="other">অন্যান্য</option></select>
+   <label class="fl2" for="dno">নম্বর (ঐচ্ছিক)</label><input id="dno" maxlength="120"><label class="fl2" for="dex">মেয়াদ শেষের তারিখ (ঐচ্ছিক)</label><input id="dex" type="date"><div style="margin-top:8px"><button class="btn pri" id="dadd">নথি যোগ করুন</button> <span id="dmsg" class="hint"></span></div></div></div>`;}
+  if((d.links||[]).length)h+=`<div class="lkrow" style="margin-top:12px">${d.links.map(l=>`<a class="lk" href="${l[1]}" target="_blank" rel="noopener">${esc(l[0])} ↗</a>`).join('')}</div>`;
+  if(el.dataset.h===h)return;el.innerHTML=h;el.dataset.h=h;
+  document.querySelectorAll('[data-arch]').forEach(b=>b.onclick=async()=>{try{await post('/admin/live-office/doc/'+b.dataset.arch+'/archive',{});await poll();}catch(e){}});
+  const a=document.getElementById('dadd');if(a)a.onclick=async()=>{const m=document.getElementById('dmsg'),n=document.getElementById('dn').value.trim();if(!n){m.textContent='নাম লিখুন';return;}const b={name:n,kind:document.getElementById('dk').value,number:document.getElementById('dno').value};const e=document.getElementById('dex').value;if(e)b.expires_on=e;try{a.disabled=true;await post('/admin/live-office/doc',b);m.textContent='যোগ হয়েছে ✓';await poll();}catch(x){m.textContent='ব্যর্থ: '+x.message;a.disabled=false;}};}
 function renderCost(){const C=(LIVE&&LIVE.cost)||null;const el=document.getElementById('ctable'),cs=document.getElementById('csum');
   document.querySelectorAll('#ctabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===ctab)));
   if(!C){cs.innerHTML='';el.innerHTML='<div class="na">লোড হচ্ছে…</div>';return;}
-  cs.innerHTML=[['মাসিক বেতন (সক্রিয় কর্মী)',TK(C.salary_total)],['এই মাসের খরচ ('+C.month+')',TK(C.expense_total)],['দুটি মিলিয়ে',TK((C.salary_total||0)+(C.expense_total||0))],['AI / API খরচ','সংযুক্ত নয়']].map(([l,v])=>`<div><small>${l}</small><strong>${v}</strong></div>`).join('');
+  cs.innerHTML=[['মাসিক বেতন (সক্রিয় কর্মী)',TK(C.salary_total)],['এই মাসের খরচ ('+C.month+')',TK(C.expense_total)],['দুটি মিলিয়ে',TK((C.salary_total||0)+(C.expense_total||0))],['AI / API খরচ (এই মাস)',(C.ai_api&&C.ai_api.bdt_total!=null)?TK(C.ai_api.bdt_total):(C.ai_api&&C.ai_api.calls?NUM(C.ai_api.tokens)+' টোকেন':'ডেটা জমছে')]].map(([l,v])=>`<div><small>${l}</small><strong>${v}</strong></div>`).join('');
   if(ctab==='salary'){const rows=C.salary||[];el.innerHTML='<table><thead><tr><th>বিভাগ</th><th class="r">জন</th><th class="r">মাসিক বেতন (৳)</th></tr></thead><tbody>'+(rows.map(r=>`<tr><td>${esc(r.dept)}</td><td class="r">${NUM(r.n)}</td><td class="r">${NUM(r.sum)}</td></tr>`).join('')||'<tr><td colspan="3" class="na">কোনো সক্রিয় কর্মী নেই</td></tr>')+`<tr class="tot"><td>মোট</td><td class="r">${NUM(C.staff_n)}</td><td class="r">${NUM(C.salary_total)}</td></tr></tbody></table>`;}
   else if(ctab==='expense'){const rows=C.expense||[];el.innerHTML='<table><thead><tr><th>খাত</th><th class="r">এন্ট্রি</th><th class="r">খরচ (৳)</th></tr></thead><tbody>'+(rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="r">${NUM(r.n)}</td><td class="r">${NUM(r.amt)}</td></tr>`).join('')||'<tr><td colspan="3" class="na">এই মাসে কোনো খরচ এন্ট্রি নেই</td></tr>')+`<tr class="tot"><td>মোট</td><td class="r"></td><td class="r">${NUM(C.expense_total)}</td></tr></tbody></table><div class="hint">হিসাব মডিউলের খরচ এন্ট্রি থেকে (বেতন, বিজ্ঞাপন, সার্ভার ইত্যাদি যেভাবে এন্ট্রি হয়েছে)।</div>`;}
-  else{el.innerHTML='<div class="na" style="padding:10px 0">AI/API ব্যবহারের খরচ এখনো কোনো লেজারে জমা হয় না, তাই সংখ্যা দেখানো হচ্ছে না। ব্যবহারের লগ যুক্ত হলে এখানে এজেন্ট অনুযায়ী খরচ আসবে।</div>';}}
+  else if(ctab==='ads'){const rows=(C.expense||[]).filter(r=>/meta|facebook|tiktok|google|ads/i.test(r.name));el.innerHTML='<table><thead><tr><th>খাত</th><th class="r">এন্ট্রি</th><th class="r">এই মাসে (৳)</th></tr></thead><tbody>'+(rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="r">${NUM(r.n)}</td><td class="r">${NUM(r.amt)}</td></tr>`).join('')||'<tr><td colspan="3" class="na">এই মাসে বিজ্ঞাপন খরচ এন্ট্রি নেই</td></tr>')+'</tbody></table><div class="hint">Meta খরচ প্রতিদিন স্বয়ংক্রিয় লেজারে ওঠে। TikTok/Google খরচ আলাদা এন্ট্রি হলে এখানে আসবে।</div>';}
+  else{const A=C.ai_api;if(!A||!A.rows||!A.rows.length){el.innerHTML='<div class="na" style="padding:10px 0">টোকেন গণনা চালু হয়েছে; AI কল হলেই এখানে এজেন্ট-ওয়ারি ব্যবহার জমবে।</div>';return;}
+    el.innerHTML='<table><thead><tr><th>এজেন্ট</th><th class="r">কল</th><th class="r">ইনপুট টোকেন</th><th class="r">আউটপুট টোকেন</th><th class="r">খরচ ($)</th><th class="r">খরচ (৳)</th></tr></thead><tbody>'+A.rows.map(r=>`<tr><td>${esc(r.agent)}</td><td class="r">${NUM(r.calls)}</td><td class="r">${NUM(r.in)}</td><td class="r">${NUM(r.out)}</td><td class="r">${r.usd==null?'—':r.usd}</td><td class="r">${r.bdt==null?'—':NUM(r.bdt)}</td></tr>`).join('')+'</tbody></table>'+(A.priced?'':'<div class="hint">খরচ দেখাতে সেটিংসে ai_price_in_usd, ai_price_out_usd ও usd_bdt দিন; দাম আন্দাজ করা হয়নি।</div>');}}
 
 // animated people/AI: the photo region is cloned and moved, driven by the desk's real live state (work = moving, waiting = breathing, offline = still)
 const PH={w:1672,h:941};
@@ -353,6 +390,7 @@ function renderAll(){renderPs();renderSp();renderFn();renderKpis();renderScore()
 async function poll(){try{const r=await fetch('/admin/live-office/data',{headers:{'Accept':'application/json'},credentials:'same-origin'});if(!r.ok)throw 0;LIVE=await r.json();document.getElementById('lostat').textContent='রিয়েল ডেটা · '+TF.format(new Date())+' · প্রতি ১০ সেকেন্ডে';renderAll();}catch(e){document.getElementById('lostat').textContent='ডেটা পড়া যায়নি — আবার চেষ্টা হবে';}}
 document.querySelectorAll('.seg [data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.seg [data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHs();});
 document.querySelectorAll('#ctabs button').forEach(b=>b.onclick=()=>{ctab=b.dataset.c;renderCost();});
+document.getElementById('dmx').onclick=closeDept;document.getElementById('dm').onclick=e=>{if(e.target.id==='dm')closeDept();};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDept();});
 document.getElementById('newtask').onclick=()=>{window.__pre='';mode='assign';renderSide();};
 setInterval(()=>{document.getElementById('clock').textContent=TF.format(new Date())+' · ঢাকা';},1000);
 buildPs();buildSp();renderAll();poll();setInterval(poll,10000);

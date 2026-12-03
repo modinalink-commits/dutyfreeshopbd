@@ -82,7 +82,9 @@ class LiveOfficeController extends Controller
       $r2 = $q(fn() => DB::table('chat_messages')->where('dir', 'out')->where('is_ai', true)->where('created_at', '>=', $since)->orderByDesc('id')->first(['thread_id', 'created_at']));
       $t2 = $r2 ? strtotime((string)$r2->created_at) : 0;
       $ai[] = ['key' => 'supportai', 'state' => $t2 && $now - $t2 <= 300 ? 'working' : 'waiting', 'task' => $r2 ? 'চ্যাট #' . $r2->thread_id . ' · AI উত্তর দিয়েছে' : null, 'ref' => $r2 ? 'চ্যাট #' . $r2->thread_id : null, 'at' => $t2 ?: null];
-      $ai[] = ['key' => 'followai', 'state' => 'waiting', 'task' => null, 'ref' => null, 'at' => null, 'nolog' => true];
+      $r3 = $q(fn() => DB::table('chat_follow_events')->where('created_at', '>=', $since)->orderByDesc('id')->first(['thread_id', 'event', 'created_at']));
+      $t3 = $r3 ? strtotime((string)$r3->created_at) : 0;
+      $ai[] = ['key' => 'followai', 'state' => $t3 && $now - $t3 <= 300 ? 'working' : 'waiting', 'task' => $r3 ? 'চ্যাট #' . $r3->thread_id . ' · ফলো-আপ ' . $r3->event : null, 'ref' => $r3 ? 'চ্যাট #' . $r3->thread_id : null, 'at' => $t3 ?: null, 'nolog' => !$r3 && !$q(fn() => \Illuminate\Support\Facades\Schema::hasTable('chat_follow_events'))];
       $o['ai'] = $ai;
       // assigned work (the existing staff_tasks table, same one the staff app uses)
       $tasks = [];
@@ -100,7 +102,8 @@ class LiveOfficeController extends Controller
         'salary' => collect($dep)->map(fn($v, $k) => ['dept' => $k, 'n' => $v['n'], 'sum' => round($v['sum'])])->values()->all(),
         'salary_total' => round((float)$emp->sum('salary')), 'staff_n' => $emp->count(),
         'expense' => $exp->map(fn($r) => ['name' => $r->name, 'amt' => round((float)$r->amt), 'n' => (int)$r->n])->all(),
-        'expense_total' => round((float)$exp->sum('amt')), 'ai_api' => null];
+        'expense_total' => round((float)$exp->sum('amt')), 'ai_api' => $q(fn() => \App\Support\AiUsage::month())];
+      $o['depts'] = Cache::remember('lo.depts.v1', 60, fn() => $q(fn() => \App\Support\OfficeDepts::build()) ?? []);
       $o['people'] = $users->map(fn($u) => ['id' => (int)$u->id, 'name' => $u->name, 'role' => $u->role])->values()->all();
       $o['staff'] = $staff;
       $names = []; foreach ($users as $u) $names[$u->id] = $u->name;
@@ -109,6 +112,19 @@ class LiveOfficeController extends Controller
       return $o;
     });
     return response()->json($d)->header('Cache-Control', 'no-store');
+  }
+
+  /** Compliance documents (company papers + expiry). Admin only; every change is audited. */
+  public function docStore(Request $r) {
+    $this->guard(); $d = $r->validate(['name' => 'required|string|max:160', 'kind' => 'nullable|string|max:30', 'number' => 'nullable|string|max:120', 'issued_on' => 'nullable|date', 'expires_on' => 'nullable|date', 'note' => 'nullable|string|max:300']);
+    $id = DB::table('compliance_documents')->insertGetId(['name' => $d['name'], 'kind' => $d['kind'] ?? 'license', 'number' => $d['number'] ?? null, 'issued_on' => $d['issued_on'] ?? null, 'expires_on' => $d['expires_on'] ?? null, 'note' => $d['note'] ?? null, 'status' => 'active', 'created_by' => auth()->user()->name ?? null, 'created_at' => now(), 'updated_at' => now()]);
+    $this->audit('doc.create', '#' . $id . ' ' . $d['name']); Cache::forget('lo.depts.v1'); Cache::forget('lo.data.v3');
+    return response()->json(['ok' => true, 'id' => $id]);
+  }
+  public function docDelete($id) {
+    $this->guard(); DB::table('compliance_documents')->where('id', (int)$id)->update(['status' => 'archived', 'updated_at' => now()]);
+    $this->audit('doc.archive', '#' . (int)$id); Cache::forget('lo.depts.v1'); Cache::forget('lo.data.v3');
+    return response()->json(['ok' => true]);
   }
 
   private function audit(string $action, string $subject): void {

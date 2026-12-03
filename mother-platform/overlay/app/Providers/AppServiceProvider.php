@@ -18,5 +18,7 @@ class AppServiceProvider extends ServiceProvider {
     if (!$this->app->runningInConsole()) $this->app->make(\Illuminate\Contracts\Http\Kernel::class)->prependMiddleware(\App\Http\Middleware\AnonHomeCacheable::class); // outermost: runs last on the way out, so nothing adds a cookie after it
     // Inside the web group (after StartSession): keeps the flashed form input small enough for the cookie session, so a failed save shows its error instead of a 502.
     if (!$this->app->runningInConsole()) $this->app->make('router')->pushMiddlewareToGroup('web', \App\Http\Middleware\FlashDiet::class);
+    // AI API usage counting for the Live Office cost centre (tokens only; never changes a request or response).
+    try { \App\Support\AiUsage::install(); } catch (\Throwable $e) {}
   }
 }
