@@ -36,6 +36,11 @@ class LiveOfficeController extends Controller
       $b = intdiv(time(), 300); $fr = (time() % 300) / 300;
       $o['visitors_now'] = $q(fn() => (int)round((int)Cache::get('lb.vc.' . $b, 0) + (int)Cache::get('lb.vc.' . ($b - 1), 0) * (1 - $fr)));
       $o['visitors_today'] = $q(fn() => (int)Cache::get('lb.vdc.' . now('Asia/Dhaka')->format('Ymd'), 0));
+      // live storefront funnel (same anonymous events the Sales Funnel page uses): distinct visitors in the last 15 minutes and today
+      $fq = function ($from) { $r = []; foreach (DB::select("select event_type, count(distinct visitor_id) v from product_analytics_events where created_at >= ? and event_type in ('product_view','add_to_cart','checkout_started') group by event_type", [$from]) as $x) $r[$x->event_type] = (int)$x->v; return $r; };
+      $f15 = $q(fn() => $fq(now()->subMinutes(15))) ?? []; $fd = $q(fn() => $fq(now('Asia/Dhaka')->startOfDay()->utc())) ?? [];
+      $o['funnel'] = ['product' => $f15['product_view'] ?? null, 'cart' => $f15['add_to_cart'] ?? null, 'checkout' => $f15['checkout_started'] ?? null,
+        'product_d' => $fd['product_view'] ?? null, 'cart_d' => $fd['add_to_cart'] ?? null, 'checkout_d' => $fd['checkout_started'] ?? null];
       $o['recent'] = $q(fn() => DB::table('orders')->orderByDesc('id')->limit(6)->get(['id', 'status', 'total', 'approval_source', 'created_at'])->map(fn($r) => ['id' => $r->id, 'status' => $r->status, 'total' => (int)round($r->total), 'src' => $r->approval_source, 'at' => (string)$r->created_at])->all());
       // ---- who is doing what (read-only, from the same logs the system already keeps) ----
       $now = time(); $day = now('Asia/Dhaka')->format('Ymd'); $since = now()->subHours(2);
@@ -60,7 +65,7 @@ class LiveOfficeController extends Controller
       foreach ($users as $u) {
         $nm = mb_strtolower((string)$u->name); $key = null;
         foreach ($keys as $k => $needles) foreach ($needles as $n) if (mb_strpos($nm, $n) !== false) $key = $key ?? $k;
-        if (!$key) $key = $u->role === 'super' ? 'ceo' : null;
+        if (!$key && ($u->role === 'super' || (int)$u->id === 1 || mb_strpos($nm, 'faruk') !== false || mb_strpos($nm, 'ফারুক') !== false)) $key = 'ceo';
         if (!$key || isset($taken[$key])) continue; $taken[$key] = 1; $keyOf[$u->id] = $key;
         $lr = $live[$u->id] ?? null; $w = (int)Cache::get('staff.idle.w.' . $u->id . '.' . $day, 0);
         $a = $act[$u->id] ?? null; $last = max($w, $a['t'] ?? 0);

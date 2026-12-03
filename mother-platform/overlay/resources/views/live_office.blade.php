@@ -101,6 +101,38 @@ td.r,th.r{text-align:right}
 .na{color:var(--mut);font-size:12px}
 @media (max-width:1100px){.cols{flex-direction:column}.right{width:100%}.score{grid-template-columns:repeat(3,minmax(0,1fr))}.dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:600px){main{padding:12px 14px 32px}header.top{padding:0 14px}.score{grid-template-columns:repeat(2,minmax(0,1fr))}.csum{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid{grid-template-columns:1fr}.toplinks span{display:none}.hs{width:22px;height:22px}}
+
+.photo{container-type:inline-size}
+.sp{position:absolute;overflow:hidden;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse at center,#000 52%,transparent 74%);mask-image:radial-gradient(ellipse at center,#000 52%,transparent 74%)}
+.sp i{position:absolute;inset:0;background-repeat:no-repeat;display:block;transform-origin:50% 100%;will-change:transform}
+.sp.idle i{animation:spB 5.5s ease-in-out infinite}
+.sp.work.k-head i{animation:spH var(--d,3.6s) ease-in-out var(--dl,0s) infinite}
+.sp.work.k-talk i{animation:spT var(--d,2.4s) ease-in-out var(--dl,0s) infinite}
+.sp.work.k-type i{animation:spK var(--d,.38s) steps(2,end) var(--dl,0s) infinite}
+.sp.work.k-body i{animation:spB 3.2s ease-in-out var(--dl,0s) infinite}
+.sp.work.k-scan i{animation:spS var(--d,2.2s) ease-in-out var(--dl,0s) infinite}
+.sp.work.k-ai i{animation:spA 1.8s ease-in-out infinite;transform-origin:50% 50%}
+.sp.work.k-scr i{animation:spG 1.3s ease-in-out var(--dl,0s) infinite;transform-origin:50% 50%}
+.sp.idle.k-scr i,.sp.idle.k-ai i{animation:spG 4s ease-in-out infinite}
+@keyframes spB{0%,100%{transform:scale(1)}50%{transform:scale(1.012) translateY(-.4%)}}
+@keyframes spH{0%,100%{transform:rotate(0) translateY(0)}22%{transform:rotate(-2.4deg) translateY(-1.6%)}48%{transform:rotate(.6deg) translateY(.4%)}72%{transform:rotate(2.2deg) translateY(-.8%)}}
+@keyframes spT{0%,100%{transform:rotate(0) translateY(0)}15%{transform:rotate(-1.8deg) translateY(-1.4%)}35%{transform:rotate(1.2deg)}55%{transform:rotate(-1deg) translateY(-1%)}80%{transform:rotate(1.6deg) scale(1.012)}}
+@keyframes spK{0%{transform:translate(0,0)}50%{transform:translate(.9%,-2.2%)}}
+@keyframes spS{0%,100%{transform:translateX(-1.8%) rotate(-1deg)}50%{transform:translateX(2.4%) rotate(1.2deg)}}
+@keyframes spA{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.035);filter:brightness(1.25) saturate(1.2)}}
+@keyframes spG{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3) saturate(1.25)}}
+.fc{position:absolute;transform:translate(-50%,-50%);text-align:center;background:rgba(5,40,40,.78);border:1px solid rgba(140,255,225,.55);border-radius:.6cqw;color:#E8FFF8;padding:.25cqw .5cqw;min-width:6.4cqw;line-height:1.15;backdrop-filter:blur(2px);pointer-events:none}
+.fc b{display:block;font-size:max(9px,1.55cqw)}.fc small{display:block;font-size:max(7px,.72cqw);opacity:.85;white-space:nowrap}
+.fc.on{animation:fcP 2s ease-in-out infinite;border-color:#7CFFD0}
+.fc.na b{font-size:max(8px,.9cqw);opacity:.8}
+@keyframes fcP{0%,100%{box-shadow:0 0 0 0 rgba(124,255,208,.0)}50%{box-shadow:0 0 .9cqw .1cqw rgba(124,255,208,.55)}}
+.fo{position:absolute;transform:translate(-50%,-50%);width:7.4cqw;background:rgba(5,40,40,.8);border:1px solid rgba(140,255,225,.5);border-radius:.5cqw;color:#E8FFF8;padding:.3cqw .4cqw;font-size:max(6.5px,.66cqw);line-height:1.3;pointer-events:none;overflow:hidden}
+.fo div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo div.new{animation:fcN 2.4s ease-out 1}
+@keyframes fcN{0%{background:rgba(124,255,208,.6)}100%{background:transparent}}
+.fun{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 10px;font-size:12px;color:var(--mut)}
+.fun span{background:#F1F7F6;border:1px solid var(--bd);border-radius:999px;padding:2px 11px}.fun b{color:var(--teal)}
+@media (prefers-reduced-motion:reduce){.sp i,.fc,.fo div{animation:none!important}}
 </style>
 </head>
 <body>
@@ -120,7 +152,8 @@ td.r,th.r{text-align:right}
     <section class="card left">
       <div class="lh"><div><h2>অফিস</h2><p id="deskcount"></p></div>
         <div class="seg" role="group" aria-label="ডেস্ক ফিল্টার"><button data-f="all" aria-pressed="true">সব</button><button data-f="human" aria-pressed="false">মানব</button><button data-f="ai" aria-pressed="false">AI</button></div></div>
-      <div class="photo"><img src="/live-office-photo.webp" alt="Sales ও Support ডেস্ক, AI Operations, Packing Room এবং স্টোরফ্রন্টের স্ক্রিনসহ DutyFreeBD অফিস" width="1672" height="941"><div id="hs" style="position:absolute;inset:0"></div></div>
+      <div class="photo"><img src="/live-office-photo.webp" alt="Sales ও Support ডেস্ক, AI Operations, Packing Room এবং স্টোরফ্রন্টের স্ক্রিনসহ DutyFreeBD অফিস" width="1672" height="941"><div id="sp"></div><div id="fn"></div><div id="hs" style="position:absolute;inset:0"></div></div>
+      <div class="fun" id="funrow"></div>
       <div class="legend"><div><span><i style="background:var(--ok)"></i>মানব কাজে</span><span><i style="background:var(--ai)"></i>AI কাজে</span><span><i style="background:var(--wait)"></i>অপেক্ষায়</span><span><i style="background:var(--off)"></i>অফলাইন / সংযুক্ত নয়</span></div><div id="lostat"></div></div>
     </section>
     <aside class="right">
@@ -163,7 +196,7 @@ const DESKS=[
  {id:'recharge',name:'রিচার্জ ডেস্ক',role:'Recharge',kind:'human',x:38,y:70,desk:true,links:[['টাস্ক','/admin/tasks']]},
  {id:'research',name:'গবেষণা ডেস্ক',role:'Research',kind:'human',x:81,y:66,desk:true,links:[['টাস্ক','/admin/tasks'],['ব্রিফ','/admin/ai-brief']]},
  {id:'mehedi',name:'মেহেদী',role:'Packing Desk',kind:'human',x:87,y:46,links:[['প্যাকিং স্ক্যান','/admin/packing-scan'],['অর্ডার','/admin/orders']]},
- {id:'islam',name:'ইসলাম',role:'Courier Handover',kind:'human',x:83,y:54,links:[['কুরিয়ার','/admin/courier'],['প্যাকিং স্ক্যান','/admin/packing-scan']]}
+ {id:'islam',name:'ইসলাম',role:'Courier Handover',kind:'human',x:94,y:44,links:[['কুরিয়ার','/admin/courier'],['প্যাকিং স্ক্যান','/admin/packing-scan']]}
 ];
 let LIVE=null,filter='all',sel='sakib',mode='desk',ctab='salary';
 const byId=id=>DESKS.find(d=>d.id===id);
@@ -236,13 +269,44 @@ function renderCost(){const C=(LIVE&&LIVE.cost)||null;const el=document.getEleme
   if(ctab==='salary'){const rows=C.salary||[];el.innerHTML='<table><thead><tr><th>বিভাগ</th><th class="r">জন</th><th class="r">মাসিক বেতন (৳)</th></tr></thead><tbody>'+(rows.map(r=>`<tr><td>${esc(r.dept)}</td><td class="r">${NUM(r.n)}</td><td class="r">${NUM(r.sum)}</td></tr>`).join('')||'<tr><td colspan="3" class="na">কোনো সক্রিয় কর্মী নেই</td></tr>')+`<tr class="tot"><td>মোট</td><td class="r">${NUM(C.staff_n)}</td><td class="r">${NUM(C.salary_total)}</td></tr></tbody></table>`;}
   else if(ctab==='expense'){const rows=C.expense||[];el.innerHTML='<table><thead><tr><th>খাত</th><th class="r">এন্ট্রি</th><th class="r">খরচ (৳)</th></tr></thead><tbody>'+(rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="r">${NUM(r.n)}</td><td class="r">${NUM(r.amt)}</td></tr>`).join('')||'<tr><td colspan="3" class="na">এই মাসে কোনো খরচ এন্ট্রি নেই</td></tr>')+`<tr class="tot"><td>মোট</td><td class="r"></td><td class="r">${NUM(C.expense_total)}</td></tr></tbody></table><div class="hint">হিসাব মডিউলের খরচ এন্ট্রি থেকে (বেতন, বিজ্ঞাপন, সার্ভার ইত্যাদি যেভাবে এন্ট্রি হয়েছে)।</div>`;}
   else{el.innerHTML='<div class="na" style="padding:10px 0">AI/API ব্যবহারের খরচ এখনো কোনো লেজারে জমা হয় না, তাই সংখ্যা দেখানো হচ্ছে না। ব্যবহারের লগ যুক্ত হলে এখানে এজেন্ট অনুযায়ী খরচ আসবে।</div>';}}
-function renderAll(){renderKpis();renderScore();renderHs();renderSide();renderTasks();renderFeed();renderDeps();renderCost();}
+
+// animated people/AI: the photo region is cloned and moved, driven by the desk's real live state (work = moving, waiting = breathing, offline = still)
+const PH={w:1672,h:941};
+// [desk, anim, x,y,w,h (px on photo), duration, delay]
+const SP=[
+ ['ceo','head',140,378,95,75,4.2,0],['ceo','type',165,425,90,52,.5,.2],
+ ['sakib','talk',95,500,135,135,2.6,0],['sakib','body',50,590,190,175,5,.3],
+ ['niham','talk',350,478,130,130,2.9,.4],['niham','body',335,580,150,90,5.5,0],
+ ['recharge','head',575,560,125,135,3.8,.2],['recharge','type',500,740,110,95,.36,0],['recharge','body',520,690,260,251,6,.5],
+ ['research','head',1135,530,135,140,4.4,.6],['research','type',1385,715,110,85,.4,.1],['research','body',1150,640,300,301,6,0],
+ ['mehedi','scan',1385,328,125,215,2.4,0],['mehedi','scan',1318,328,72,100,2.9,.8],
+ ['islam','scan',1525,358,120,125,2.7,.4],
+ ['mamun','head',455,340,150,90,4.6,.3],['marketing','head',600,335,190,95,5,1],
+ ['admin','ai',965,312,80,92,1.8,0],['supportai','scr',868,318,104,58,1.3,0],['ordersai','scr',1038,318,104,66,1.3,.4]
+];
+function spState(id){const d=byId(id);if(!d)return 'off';const v=view(d);return v.state==='work'?'work':(v.state==='wait'?'idle':'off');}
+function buildSp(){const el=document.getElementById('sp');
+  el.innerHTML=SP.map((p,i)=>{const [,a,x,y,w,h,du,dl]=p;const bx=x/(PH.w-w)*100,by=y/(PH.h-h)*100;
+    return `<div class="sp k-${a==='ai'?'ai':a}" data-d="${p[0]}" style="left:${x/PH.w*100}%;top:${y/PH.h*100}%;width:${w/PH.w*100}%;height:${h/PH.h*100}%;--d:${du}s;--dl:${dl}s"><i style="background-image:url(/live-office-photo.webp);background-size:${PH.w/w*100}% auto;background-position:${bx}% ${by}%"></i></div>`}).join('');}
+function renderSp(){document.querySelectorAll('#sp .sp').forEach(e=>{let st=spState(e.dataset.d);
+  if(e.dataset.d==='admin'){const any=['admin','supportai','ordersai','followai'].some(k=>spState(k)==='work');st=any?'work':'idle';}
+  e.classList.remove('work','idle');if(st!=='off')e.classList.add(st);});}
+let _fo='';
+function renderFn(){const L=LIVE||{},F=L.funnel||{};const el=document.getElementById('fn');
+  const card=(x,n,d,lab)=>`<div class="fc ${n==null?'na':(n>0?'on':'')}" style="left:${x}%;top:23.5%"><b>${n==null?'—':NUM(n)}</b><small>${lab}${d!=null?' · আজ '+NUM(d):''}</small></div>`;
+  const rc=(L.recent||[]).slice(0,4);
+  const ids=rc.map(r=>r.id).join(',');const isNew=_fo&&_fo!==ids;_fo=ids;
+  el.innerHTML=card(48.8,L.visitors_now,L.visitors_today,'এখন অনলাইন')+card(56.5,F.product,F.product_d,'প্রোডাক্ট দেখছে')+card(64.5,F.cart,F.cart_d,'কার্টে যোগ')+card(73.3,F.checkout,F.checkout_d,'চেকআউটে')+
+   `<div class="fo" style="left:83%;top:17.2%">${rc.map((r,i)=>`<div class="${isNew&&i===0?'new':''}">✓ #${esc(r.id)} ৳${NUM(r.total)} · ${esc(r.status)}</div>`).join('')||'<div>অর্ডার নেই</div>'}</div>`;
+  document.getElementById('funrow').innerHTML=LIVE?`<span>এখন অনলাইন <b>${nv(L.visitors_now)}</b></span><span>প্রোডাক্ট (১৫ মি.) <b>${nv(F.product)}</b></span><span>কার্ট (১৫ মি.) <b>${nv(F.cart)}</b></span><span>চেকআউট (১৫ মি.) <b>${nv(F.checkout)}</b></span><span>আজ অর্ডার <b>${nv(L.orders_today)}</b></span>`:'';}
+
+function renderAll(){renderSp();renderFn();renderKpis();renderScore();renderHs();renderSide();renderTasks();renderFeed();renderDeps();renderCost();}
 async function poll(){try{const r=await fetch('/admin/live-office/data',{headers:{'Accept':'application/json'},credentials:'same-origin'});if(!r.ok)throw 0;LIVE=await r.json();document.getElementById('lostat').textContent='রিয়েল ডেটা · '+TF.format(new Date())+' · প্রতি ১০ সেকেন্ডে';renderAll();}catch(e){document.getElementById('lostat').textContent='ডেটা পড়া যায়নি — আবার চেষ্টা হবে';}}
 document.querySelectorAll('.seg [data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.seg [data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHs();});
 document.querySelectorAll('#ctabs button').forEach(b=>b.onclick=()=>{ctab=b.dataset.c;renderCost();});
 document.getElementById('newtask').onclick=()=>{window.__pre='';mode='assign';renderSide();};
 setInterval(()=>{document.getElementById('clock').textContent=TF.format(new Date())+' · ঢাকা';},1000);
-renderAll();poll();setInterval(poll,10000);
+buildSp();renderAll();poll();setInterval(poll,10000);
 </script>
 </body>
 </html>
