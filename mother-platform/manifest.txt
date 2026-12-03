@@ -2047,3 +2047,4 @@ app/Http/Middleware/AnonHomeCacheable.php
 app/Support/StockGuardWatch.php
 app/Http/Controllers/LiveOfficeController.php
 resources/views/live_office.blade.php
+public/live-office-photo.webp

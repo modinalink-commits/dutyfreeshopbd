@@ -86,6 +86,16 @@ class LiveOfficeController extends Controller
         $tasks[] = ['id' => (int)$t->id, 'title' => $t->title, 'desc' => $t->description, 'prio' => $t->priority, 'status' => $t->status, 'dept' => $dept, 'to' => $t->assigned_to ? (int)$t->assigned_to : null, 'key' => $k, 'due' => $t->due_at ? strtotime((string)$t->due_at) : null, 'at' => strtotime((string)$t->created_at)];
       }
       $o['tasks'] = $tasks;
+      // cost & salary centre: real rows only (employees, expense ledger). AI/API usage has no ledger yet, so it is reported as not connected.
+      $mon = now('Asia/Dhaka')->format('Y-m'); $m1 = $mon . '-01';
+      $emp = $q(fn() => DB::table('employees')->where('active', true)->get(['name', 'department', 'salary'])) ?? collect();
+      $dep = []; foreach ($emp as $e) { $k = trim((string)$e->department) ?: 'অন্যান্য'; $dep[$k]['n'] = ($dep[$k]['n'] ?? 0) + 1; $dep[$k]['sum'] = ($dep[$k]['sum'] ?? 0) + (float)$e->salary; }
+      $exp = $q(fn() => DB::table('account_entries as a')->leftJoin('expense_purposes as p', 'p.id', '=', 'a.purpose_id')->where('a.direction', 'expense')->where('a.entry_date', '>=', $m1)->groupBy('p.name')->orderByDesc(DB::raw('sum(a.amount)'))->get([DB::raw("coalesce(p.name,'অন্যান্য') as name"), DB::raw('sum(a.amount) as amt'), DB::raw('count(*) as n')])) ?? collect();
+      $o['cost'] = ['month' => $mon,
+        'salary' => collect($dep)->map(fn($v, $k) => ['dept' => $k, 'n' => $v['n'], 'sum' => round($v['sum'])])->values()->all(),
+        'salary_total' => round((float)$emp->sum('salary')), 'staff_n' => $emp->count(),
+        'expense' => $exp->map(fn($r) => ['name' => $r->name, 'amt' => round((float)$r->amt), 'n' => (int)$r->n])->all(),
+        'expense_total' => round((float)$exp->sum('amt')), 'ai_api' => null];
       $o['people'] = $users->map(fn($u) => ['id' => (int)$u->id, 'name' => $u->name, 'role' => $u->role])->values()->all();
       $o['staff'] = $staff;
       $names = []; foreach ($users as $u) $names[$u->id] = $u->name;
