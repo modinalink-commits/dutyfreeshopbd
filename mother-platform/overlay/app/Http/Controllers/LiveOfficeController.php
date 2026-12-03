@@ -20,7 +20,7 @@ class LiveOfficeController extends Controller
 
   public function data() {
     $this->guard();
-    $d = Cache::remember('lo.data.v2', 8, function () {
+    $d = Cache::remember('lo.data.v3', 8, function () {
       $o = ['t' => time()];
       $ds = now('Asia/Dhaka')->startOfDay()->setTimezone(config('app.timezone', 'UTC'));
       $q = function (callable $f) { try { return $f(); } catch (\Throwable $e) { return null; } };
@@ -55,18 +55,38 @@ class LiveOfficeController extends Controller
       foreach (($q(fn() => DB::table('order_scan_logs')->whereNotNull('user_id')->where('created_at', '>=', $since)->orderByDesc('id')->limit(80)->get(['user_id', 'invoice', 'result', 'created_at'])) ?? []) as $r)
         $put((int)$r->user_id, $r->created_at, 'scan', 'প্যাকিং স্ক্যান · ' . ($r->invoice ?: '—') . ' (' . $r->result . ')', (string)$r->invoice);
       $keys = ['sakib' => ['sakib', 'সাকিব'], 'niham' => ['niham', 'নিহাম'], 'mehedi' => ['mehedi', 'mehedy', 'মেহেদী', 'মেহেদি'], 'islam' => ['islam', 'ইসলাম'], 'mamun' => ['mamun', 'মামুন']];
-      $staff = []; $taken = [];
+      $live = []; foreach (($q(fn() => \App\Support\StaffLive::rows()['rows']) ?? []) as $lr) $live[$lr['id']] = $lr;
+      $staff = []; $taken = []; $keyOf = [];
       foreach ($users as $u) {
         $nm = mb_strtolower((string)$u->name); $key = null;
         foreach ($keys as $k => $needles) foreach ($needles as $n) if (mb_strpos($nm, $n) !== false) $key = $key ?? $k;
-        if (!$key) $key = $u->role === 'super' ? 'ceo' : ($u->role === 'admin' ? 'admin' : null);
-        if (!$key || isset($taken[$key])) continue; $taken[$key] = 1;
-        $seen = (int)Cache::get('staff.idle.s.' . $u->id . '.' . $day, 0); $w = (int)Cache::get('staff.idle.w.' . $u->id . '.' . $day, 0);
+        if (!$key) $key = $u->role === 'super' ? 'ceo' : null;
+        if (!$key || isset($taken[$key])) continue; $taken[$key] = 1; $keyOf[$u->id] = $key;
+        $lr = $live[$u->id] ?? null; $w = (int)Cache::get('staff.idle.w.' . $u->id . '.' . $day, 0);
         $a = $act[$u->id] ?? null; $last = max($w, $a['t'] ?? 0);
-        $online = $seen > 0 && $now - $seen <= 600;
-        $state = !$online ? 'offline' : ($last > 0 && $now - $last <= 300 ? 'working' : 'waiting');
-        $staff[] = ['key' => $key, 'name' => $u->name, 'state' => $state, 'last' => $last ?: null, 'task' => $a['task'] ?? null, 'ref' => $a['ref'] ?? null, 'kind' => $a['kind'] ?? null, 'at' => $a['t'] ?? null];
+        $ls = $lr['state'] ?? 'Offline';
+        $state = $ls === 'On break' ? 'break' : ($ls === 'Offline' ? 'offline' : ($ls === 'Away' ? 'away' : ($last > 0 && $now - $last <= 300 ? 'working' : 'waiting')));
+        $staff[] = ['key' => $key, 'uid' => (int)$u->id, 'name' => $u->name, 'state' => $state, 'last' => $last ?: null, 'task' => $a['task'] ?? null, 'ref' => $a['ref'] ?? null, 'kind' => $a['kind'] ?? null, 'at' => $a['t'] ?? null,
+          'page' => $lr['page'] ?? '', 'page_min' => $lr['page_min'] ?? null, 'seen_min' => $lr['seen_min'] ?? null, 'active_min' => $lr['active_min'] ?? 0, 'first' => $lr['first'] ?? null, 'call' => $lr['call'] ?? null, 'chat_wait' => (int)($lr['waiting'] ?? 0)];
       }
+      // AI desks: only what the logs really show
+      $ai = [];
+      $r1 = $q(fn() => DB::table('order_status_logs')->whereNull('user_id')->where('created_at', '>=', $since)->orderByDesc('id')->first(['order_id', 'to_status', 'created_at']));
+      $t1 = $r1 ? strtotime((string)$r1->created_at) : 0;
+      $ai[] = ['key' => 'ordersai', 'state' => $t1 && $now - $t1 <= 300 ? 'working' : 'waiting', 'task' => $r1 ? 'অর্ডার #' . $r1->order_id . ' → ' . $r1->to_status : null, 'ref' => $r1 ? '#' . $r1->order_id : null, 'at' => $t1 ?: null];
+      $r2 = $q(fn() => DB::table('chat_messages')->where('dir', 'out')->where('is_ai', true)->where('created_at', '>=', $since)->orderByDesc('id')->first(['thread_id', 'created_at']));
+      $t2 = $r2 ? strtotime((string)$r2->created_at) : 0;
+      $ai[] = ['key' => 'supportai', 'state' => $t2 && $now - $t2 <= 300 ? 'working' : 'waiting', 'task' => $r2 ? 'চ্যাট #' . $r2->thread_id . ' · AI উত্তর দিয়েছে' : null, 'ref' => $r2 ? 'চ্যাট #' . $r2->thread_id : null, 'at' => $t2 ?: null];
+      $ai[] = ['key' => 'followai', 'state' => 'waiting', 'task' => null, 'ref' => null, 'at' => null, 'nolog' => true];
+      $o['ai'] = $ai;
+      // assigned work (the existing staff_tasks table, same one the staff app uses)
+      $tasks = [];
+      foreach (($q(fn() => DB::table('staff_tasks')->whereIn('status', ['open', 'in_progress', 'waiting'])->orderByRaw("case priority when 'urgent' then 0 when 'high' then 1 when 'normal' then 2 else 3 end")->orderBy('id')->limit(60)->get()) ?? []) as $t) {
+        $dept = (string)$t->department; $k = $keyOf[$t->assigned_to] ?? (in_array($dept, ['research', 'recharge'], true) ? $dept : null);
+        $tasks[] = ['id' => (int)$t->id, 'title' => $t->title, 'desc' => $t->description, 'prio' => $t->priority, 'status' => $t->status, 'dept' => $dept, 'to' => $t->assigned_to ? (int)$t->assigned_to : null, 'key' => $k, 'due' => $t->due_at ? strtotime((string)$t->due_at) : null, 'at' => strtotime((string)$t->created_at)];
+      }
+      $o['tasks'] = $tasks;
+      $o['people'] = $users->map(fn($u) => ['id' => (int)$u->id, 'name' => $u->name, 'role' => $u->role])->values()->all();
       $o['staff'] = $staff;
       $names = []; foreach ($users as $u) $names[$u->id] = $u->name;
       usort($ev, fn($x, $y) => $y['t'] <=> $x['t']);
@@ -74,5 +94,26 @@ class LiveOfficeController extends Controller
       return $o;
     });
     return response()->json($d)->header('Cache-Control', 'no-store');
+  }
+
+  private function audit(string $action, string $subject): void {
+    try { DB::table('audit_logs')->insert(['user_id' => auth()->id(), 'user_name' => auth()->user()->name ?? null, 'action' => 'liveoffice.' . $action, 'subject' => mb_substr($subject, 0, 200), 'ip' => request()->ip(), 'created_at' => now(), 'updated_at' => now()]); } catch (\Throwable $e) {}
+  }
+  /** Give a task (or a research topic) to a person or to the Research / Recharge desk. Same table as the staff app's tasks, so staff see it there too. */
+  public function taskStore(\Illuminate\Http\Request $r) {
+    $this->guard();
+    $d = $r->validate(['title' => 'required|string|max:200', 'description' => 'nullable|string|max:1500', 'priority' => 'nullable|in:low,normal,high,urgent', 'assigned_to' => 'nullable|integer|exists:users,id', 'department' => 'nullable|in:research,recharge,general', 'due_at' => 'nullable|date']);
+    if (empty($d['assigned_to']) && !in_array($d['department'] ?? '', ['research', 'recharge'], true)) return response()->json(['error' => 'কাকে দেবেন তা বাছুন'], 422);
+    $id = DB::table('staff_tasks')->insertGetId(['title' => $d['title'], 'description' => $d['description'] ?? null, 'priority' => $d['priority'] ?? 'normal', 'assigned_to' => $d['assigned_to'] ?? null, 'department' => $d['department'] ?? null, 'due_at' => $d['due_at'] ?? null, 'created_by' => auth()->id(), 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+    $this->audit('task.create', '#' . $id . ' ' . $d['title']); Cache::forget('lo.data.v3');
+    return response()->json(['ok' => true, 'id' => $id]);
+  }
+  public function taskUpdate(\Illuminate\Http\Request $r, $id) {
+    $this->guard();
+    $d = $r->validate(['status' => 'required|in:open,in_progress,waiting,done,cancelled']);
+    $upd = ['status' => $d['status'], 'updated_at' => now()]; if ($d['status'] === 'done') $upd['done_at'] = now();
+    $n = DB::table('staff_tasks')->where('id', (int)$id)->update($upd); abort_unless($n, 404);
+    $this->audit('task.' . $d['status'], '#' . (int)$id); Cache::forget('lo.data.v3');
+    return response()->json(['ok' => true]);
   }
 }

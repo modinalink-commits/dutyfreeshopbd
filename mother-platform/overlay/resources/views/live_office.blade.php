@@ -32,6 +32,9 @@ button:hover{filter:brightness(.97)}
 .stat div{background:#F2F6FB;border-radius:10px;padding:6px 10px}
 .stat b{display:block;font-size:20px;line-height:1.1}.stat small{color:var(--mut);font-size:11px}
 .bar{height:8px;background:#E4EBF3;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#FF8A3D,#E8590C)}
+.lk{display:inline-block;margin:0 6px 6px 0;padding:4px 9px;border:1px solid var(--bd,#d7deea);border-radius:8px;font-size:12px;font-weight:700;color:#E8590C;text-decoration:none;background:#fff}
+.lkrow{margin:6px 0 4px}.trow{border:1px solid #e3e8f0;border-radius:8px;padding:6px 8px;margin:5px 0;font-size:12px}.trow button{font-size:11px;padding:2px 7px}
+.fl2{display:block;font-size:11px;color:var(--mut);margin:8px 0 2px}#side input,#side select,#side textarea{width:100%;box-sizing:border-box;padding:5px 7px;border:1px solid #d7deea;border-radius:7px;font:inherit;font-size:13px;background:#fff}
 .mission{font-size:13px;margin-bottom:8px}.mission:last-child{margin:0}
 #feed{left:12px;bottom:12px;width:320px;max-height:200px;overflow:hidden}
 #feed .row{font-size:12px;padding:3px 0;border-bottom:1px solid var(--line);display:flex;gap:6px}
@@ -57,22 +60,21 @@ button:hover{filter:brightness(.97)}
 .fl{position:absolute;left:0;top:0;font-weight:700;font-size:15px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 4px rgba(255,255,255,.95)}
 .vb{position:absolute;left:0;top:0;pointer-events:none;background:rgba(255,255,255,.95);border-radius:9px;padding:1px 7px;font-size:11px;font-weight:600;box-shadow:0 2px 6px rgba(10,30,70,.25);white-space:nowrap}
 </style>
+<meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body>
 <div id="stage"></div><div id="labels"></div>
 <div id="top" class="hud">
-  <div class="glass brand"><img src="/dutyfree-bd-logo-v3.png" alt="DutyFreeBD" style="height:18px;width:auto;display:block"><span>DutyFreeBD অফিস লাইভ</span><span class="pill live">● লাইভ</span><span class="pill admin">শুধু অ্যাডমিন</span><span class="pill samp" title="মানুষ/রোবটের চলাফেরা ডেমো অ্যানিমেশন; বাঁ পাশের সংখ্যাগুলো রিয়েল">অ্যানিমেশন নমুনা · সংখ্যা রিয়েল</span><a href="/admin/live-dashboard" style="font-size:12px;margin-left:8px;color:var(--mut)">← Live Dashboard</a></div>
+  <div class="glass brand"><img src="/dutyfree-bd-logo-v3.png" alt="DutyFreeBD" style="height:18px;width:auto;display:block"><span>DutyFreeBD অফিস লাইভ</span><span class="pill live">● লাইভ</span><span class="pill admin">শুধু অ্যাডমিন</span><a href="/admin/live-dashboard" style="font-size:12px;margin-left:8px;color:var(--mut)">← Live Dashboard</a></div>
   <div class="glass btns">
     <span id="clock" style="align-self:center;padding:0 8px;font-size:13px;color:var(--mut)"></span>
-    <button class="pri" id="d1">ডেমো ১ · AI থেকে Sales Agent</button>
-    <button class="pri" id="d2">ডেমো ২ · চেকআউট থেকে প্যাকিং</button>
-    <button id="snd">🔇 টাইপিং সাউন্ড · Sound</button><button id="zin">＋</button><button id="zout">－</button><button id="zfit">পুরো অফিস</button>
+            <button id="snd">🔇 টাইপিং সাউন্ড · Sound</button><button id="zin">＋</button><button id="zout">－</button><button id="zfit">পুরো অফিস</button>
   </div>
 </div>
 <div id="left" class="hud">
   <div class="glass card"><h4>আজকের স্কোরবোর্ড · Scoreboard (রিয়েল)</h4><div class="stat" id="stats"></div><div class="hint" id="lostat"></div></div>
   <div class="glass card"><h4>অর্ডার পাইপলাইন · Order pipeline (রিয়েল)</h4><div id="pipe" style="font-size:12px"></div></div>
-  <div class="glass card"><h4>মিশন · Missions (ডেমো)</h4><div id="missions"></div></div>
+  <div class="glass card"><h4>কাজ বণ্টন · Tasks <button id="newtask" style="float:right;padding:2px 8px">＋ কাজ দিন</button></h4><div id="tasks" style="font-size:12px"></div></div>
 </div>
 <div id="feed" class="hud glass card"><h4>লাইভ ঘটনা · Live feed (রিয়েল স্টাফ কাজ)</h4><div id="feedrows"></div></div>
 <div id="side" class="hud glass"></div>
@@ -90,25 +92,29 @@ const STEPS=[{id:'browse',label:'Browse',base:42,src:[['Facebook',18],['Instagra
  {id:'checkout',label:'Checkout',base:6,src:[['Facebook',3],['Instagram',1],['সরাসরি',2],['গুগল',0]],cities:['ঢাকা','কুমিল্লা']},
  {id:'ordered',label:'Order',base:4,src:[['Facebook',2],['Instagram',1],['সরাসরি',1],['গুগল',0]],cities:['ঢাকা','চট্টগ্রাম']}];
 const ZONES=[
- {n:'Sales & Support',c:'#4C8DFF',x:1.2,y:2.8,w:5.6,h:3.2},{n:'AI Operations',c:'#8B5CF6',x:7.2,y:2.8,w:8.2,h:3.2},
- {n:'Packing & Courier',c:'#12A150',x:1.2,y:7.2,w:5.6,h:3.4},{n:'Purchase',c:'#F59E0B',x:7.2,y:7.2,w:2.6,h:3.4},
- {n:'Research',c:'#0EA5B7',x:10.1,y:7.2,w:2.6,h:3.4},{n:'Recharge',c:'#E8590C',x:13,y:7.2,w:2.4,h:3.4},
- {n:'Management',c:'#14283C',x:1.2,y:11.0,w:14.2,h:2.7}];
+ {n:'Human Staff · মানব স্টাফ',c:'#4C8DFF',x:1.0,y:2.8,w:15.2,h:3.2},
+ {n:'AI Team · এআই',c:'#8B5CF6',x:1.0,y:7.2,w:15.2,h:3.2},
+ {n:'Management · CEO ও AI Admin',c:'#14283C',x:1.0,y:11.0,w:15.2,h:2.7}];
 const SK=['#F2C9A5','#E3B089','#C98F66','#F6D3B4'],HR=['#2B2118','#6B3F1E','#1F1A17','#A05A2C'];
 function mk(id,name,role,zone,kind,dx,dy,col,src,task,ref,next,st){return {id,name,role,zone,kind,dx,dy,x:dx+1,y:dy-.45,hx:dx+1,hy:dy-.45,col,src,task,ref,next,status:st||'working',upd:Date.now(),hist:[],carry:null,idx:0}}
 let AG=[
- mk('sakib','সাকিব','Sales Agent','Sales & Support','মানব',2,3.6,'#2F6BFF','Messages Inbox','চ্যাট WA-S4807: দাম জানতে চান','WA-S4807','দাম জানিয়ে অর্ডারের প্রস্তাব দিন'),
- mk('niham','নিহাম','Sales Agent','Sales & Support','মানব',4.4,3.6,'#2F6BFF','Messages Inbox','নতুন চ্যাটের অপেক্ষা','—','হস্তান্তর এলে গ্রহণ করুন','waiting'),
- mk('supportai','Support AI','চ্যাট সহকারী','AI Operations','AI',7.8,3.6,'#8B5CF6','AI সার্ভিস লগ','চ্যাট FB-S2210: খসড়া উত্তর','FB-S2210','কর্মী দেখে পাঠাবেন'),
- mk('ordersai','অর্ডার যাচাই AI','অর্ডার যাচাই','AI Operations','AI',10.4,3.6,'#8B5CF6','Orders ও AI Verify','অর্ডারের অপেক্ষা','—','নতুন অর্ডার ধরুন','waiting'),
- mk('followai','ফলো-আপ AI','ফলো-আপ','AI Operations','AI',13,3.6,'#8B5CF6','AI সার্ভিস লগ','পরবর্তী ফলো-আপের অপেক্ষা','—','নির্ধারিত সময়ে বার্তা','waiting'),
- mk('mehedi','মেহেদী','Packing Desk','Packing & Courier','মানব',2,8,'#12A150','Packaging Scan','প্যাকিং: অর্ডারের অপেক্ষা','—','লেবেল লাগিয়ে স্ক্যানে দিন','waiting'),
- mk('islam','ইসলাম','Courier Handover','Packing & Courier','মানব',4.4,8,'#12A150','Packaging Scan ও কুরিয়ার','হস্তান্তরের অপেক্ষা','—','পার্সেল স্ক্যান করে বুঝে নিন','waiting'),
- mk('ceo','মোহাম্মদ ফারুক','CEO / Founder','Management','মানব',5.6,11.8,'#14283C','Dashboard · Reports','অর্ডার, বিজ্ঞাপন ও বিক্রির রিভিউ','—','সিদ্ধান্ত ও অনুমোদন'),
- mk('admin','অ্যাডমিন','Admin','Management','মানব',9.4,11.8,'#E8590C','Admin Panel','অর্ডার অনুমোদন ও স্টাফ সমন্বয়','—','পেন্ডিং অনুমোদন দেখুন'),
- mk('mamun','মামুন','Purchase Manager','Purchase','মানব',7.7,8,'#F59E0B','Purchase মডিউল','সরবরাহকারীর দর যাচাই','PO-S-77','ক্রয়ের আদেশ চূড়ান্ত'),
- mk('research','গবেষক','Research','Research','মানব',10.6,8,'#0EA5B7','Research টাস্ক','নতুন পণ্যের বাজারদর তুলনা','RS-S-12','সংক্ষিপ্ত তালিকা পাঠান'),
- mk('recharge','রিচার্জ অপারেটর','Recharge','Recharge','মানব',13.1,8,'#E8590C','Recharge অনুরোধ','রিচার্জ অনুরোধ যাচাই','R-S-12','মালিকের অনুমোদনের জন্য পাঠান')];
+ mk('sakib','সাকিব','Sales Agent','Human Staff','মানব',1.6,3.6,'#2F6BFF','ডিউটিফ্রি সিস্টেম লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('niham','নিহাম','Sales Agent','Human Staff','মানব',3.7,3.6,'#2F6BFF','ডিউটিফ্রি সিস্টেম লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('mehedi','মেহেদী','Packing Desk','Human Staff','মানব',5.8,3.6,'#12A150','ডিউটিফ্রি সিস্টেম লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('islam','ইসলাম','Courier Handover','Human Staff','মানব',7.9,3.6,'#12A150','ডিউটিফ্রি সিস্টেম লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('mamun','মামুন','Purchase Manager','Human Staff','মানব',10,3.6,'#F59E0B','ডিউটিফ্রি সিস্টেম লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('research','গবেষণা ডেস্ক','Research','Human Staff','মানব',12.1,3.6,'#0EA5B7','কাজ বণ্টন (staff_tasks)','কোনো কাজ দেওয়া নেই','—','কাজ দিলে এখানে দেখাবে','waiting'),
+ mk('recharge','রিচার্জ ডেস্ক','Recharge','Human Staff','মানব',14.2,3.6,'#E8590C','কাজ বণ্টন (staff_tasks)','কোনো কাজ দেওয়া নেই','—','কাজ দিলে এখানে দেখাবে','waiting'),
+ mk('supportai','Support AI','চ্যাট সহকারী','AI Team','AI',3.2,8,'#8B5CF6','AI সার্ভিস লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('ordersai','অর্ডার যাচাই AI','অর্ডার যাচাই','AI Team','AI',6.7,8,'#8B5CF6','অর্ডার স্ট্যাটাস লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('followai','ফলো-আপ AI','ফলো-আপ','AI Team','AI',10.2,8,'#8B5CF6','AI সার্ভিস লগ','লোড হচ্ছে…','—','—','waiting'),
+ mk('ceo','মোহাম্মদ ফারুক','CEO / Founder','Management','মানব',4.2,11.8,'#14283C','Dashboard · Reports','চূড়ান্ত সিদ্ধান্ত ও অনুমোদন','—','—','waiting'),
+ mk('admin','AI অ্যাডমিন','AI Admin · সবকিছুর সমন্বয়','Management','AI',9.8,11.8,'#E8590C','AI সার্ভিস লগ','লোড হচ্ছে…','—','—','waiting')];
+const LINKS={sakib:[['চ্যাট ইনবক্স','/admin/chat'],['অর্ডার','/admin/orders'],['আমার দিন','/admin/my-day']],niham:[['চ্যাট ইনবক্স','/admin/chat'],['অর্ডার','/admin/orders'],['আমার দিন','/admin/my-day']],
+ mehedi:[['প্যাকিং স্ক্যান','/admin/packing-scan'],['অর্ডার','/admin/orders']],islam:[['কুরিয়ার','/admin/courier'],['প্যাকিং স্ক্যান','/admin/packing-scan']],
+ mamun:[['ক্রয় রিপোর্ট','/admin/purchase-report'],['সরবরাহকারী','/admin/suppliers']],research:[['টাস্ক','/admin/tasks'],['ব্রিফ','/admin/ai-brief']],recharge:[['টাস্ক','/admin/tasks']],
+ supportai:[['AI চ্যাট','/admin/ai-chat'],['চ্যাট ইনবক্স','/admin/chat']],ordersai:[['অর্ডার','/admin/orders'],['AI চ্যাট','/admin/ai-chat']],followai:[['AI চ্যাট','/admin/ai-chat'],['চ্যাট ইনবক্স','/admin/chat']],
+ ceo:[['Live Dashboard','/admin/live-dashboard'],['স্টাফ লগ','/admin/staff-log'],['অর্ডার','/admin/orders']],admin:[['স্টাফ লগ','/admin/staff-log'],['টাস্ক','/admin/tasks'],['Live Dashboard','/admin/live-dashboard']]};
 AG.forEach((a,i)=>{a.idx=i});
 const byId=id=>AG.find(a=>a.id===id);
 let VIS=[],ORD=[],FLY=[],FLOAT=[],BIKES=[],FEED=[],T=0,vcount=3000,ocount=1040,ordersToday=32,packed=9,shipped=7;
@@ -124,53 +130,19 @@ function handoff(fast){const s=byId('supportai');const target=byId('niham').stat
   setA(s,{status:'working',task:'চ্যাট '+ref+': গ্রাহক মানুষ চান',ref,next:'Sales Agent-কে হস্তান্তর'},'AI: গ্রাহক মানুষ চেয়েছেন ('+ref+')');
   FLY.push({from:s,to:target,t:0,delay:fast?0.6:2.5,ref,done:false});}
 // ---------- update
-function update(dt){T+=dt;
-  // visitors
-  VIS.forEach(v=>{const sp=v.fast?4.2:1.7;const dx=v.tx-v.x,dy=(v.ty||1.7)-v.y,d=Math.hypot(dx,dy);
-    if(v.state==='walk'){if(d<.08){v.state='dwell';v.dwell=v.fast?1.2:2+Math.random()*2.4;if(v.step>=0)v.arrived=true;}else{v.x+=dx/d*sp*dt;v.y+=dy/d*sp*dt;v.wb=(v.wb||0)+dt*9;}}
-    else if(v.state==='dwell'){v.dwell-=dt;if(v.dwell<=0){const p=[.78,.62,.52,.72][Math.max(0,v.step)];
-      if(v.step===4){v.state='leave';v.tx=16.8;v.ty=1.7;}
-      else if(v.step>=0&&!v.fast&&Math.random()>p){v.state='leave';v.tx=16.8;v.ty=1.7;}
-      else{v.step++;v.tx=COLX[v.step];v.state='walk';if(v.step===4){/* order will be created on arrival */}}}
-      if(v.step===4&&v.state==='dwell'&&!v.ordered){v.ordered=true;newOrder(v.fast);}}
-    else if(v.state==='leave'){v.x+=sp*dt;v.wb=(v.wb||0)+dt*9;if(v.x>16.6)v.gone=true;}
-  });
-  VIS=VIS.filter(v=>!v.gone);
-  if(VIS.length<7&&Math.random()<dt*.28)spawnVisitor(false);
-  // orders pipeline
-  ORD.forEach(o=>{if(o.stage>=4)return;o.t+=dt;const k=o.fast?.35:1;
-    if(o.stage===0&&o.t>4*k){o.stage=1;o.t=0;setA(byId('ordersai'),{status:'waiting',task:o.id+' যাচাই শেষ',next:'পরবর্তী অর্ডার'},o.id+' অনুমোদনের জন্য প্রস্তুত');}
-    else if(o.stage===1&&o.t>2.5*k){o.stage=2;o.t=0;setA(byId('mehedi'),{status:'working',task:'প্যাকিং: অর্ডার '+o.id,ref:o.id,next:'লেবেল লাগিয়ে স্ক্যানে দিন'},'অর্ডার '+o.id+' প্যাকিং ডেস্কে এসেছে');}
-    else if(o.stage===2&&o.t>6*k){o.stage=3;o.t=0;packed++;float(2.2+1,8,'প্যাক ✓','#12A150');setA(byId('mehedi'),{status:'waiting',task:o.id+' প্যাক শেষ',next:'পরবর্তী অর্ডার'},'অর্ডার '+o.id+' প্যাক হয়েছে');
-      const is=byId('islam');setA(is,{status:'working',task:'হস্তান্তর: অর্ডার '+o.id,ref:o.id,next:'পার্সেল স্ক্যান করে বুঝে নিন'},'অর্ডার '+o.id+' কুরিয়ারে যাচ্ছে');is.carry=o.id;is.walk=[[15.2,11.2],[is.hx,is.hy]];is.walkSpeed=o.fast?4:2.2;o.islam=true;}
-    else if(o.stage===3&&!byId('islam').carry){o.stage=4;shipped++;float(15,10.8,'+১ পার্সেল রওনা','#12A150');BIKES.push({x:15.2,y:11.4,t:0});setA(byId('islam'),{status:'waiting',task:'হস্তান্তর সম্পন্ন',next:'পরবর্তী পার্সেল'},'অর্ডার '+o.id+' কুরিয়ার বুঝে নিয়েছে');}
-  });
-  // islam walking
-  const is=byId('islam');if(is.walk&&is.walk.length){const [tx,ty]=is.walk[0];const dx=tx-is.x,dy=ty-is.y,d=Math.hypot(dx,dy);const sp=is.walkSpeed||2.2;if(d<.1){is.walk.shift();if(!is.walk.length){is.walk=null;}else if(is.walk.length===1)is.carry=null;}else{is.x+=dx/d*sp*dt;is.y+=dy/d*sp*dt;is.wb=(is.wb||0)+dt*9;}}
-  // flying chat tokens
-  FLY.forEach(f=>{if(f.delay>0){f.delay-=dt;return;}f.t+=dt/1.1;if(f.t>=1&&!f.done){f.done=true;const to=f.to,s=f.from;
-      setA(s,{status:'waiting',task:'হস্তান্তর সম্পন্ন, নতুন চ্যাটের অপেক্ষা',next:'পরের চ্যাট ধরুন'},'চ্যাট '+f.ref+' '+to.name+'-কে হস্তান্তর করল');
-      setA(to,{status:'working',task:'চ্যাট '+f.ref+' গ্রহণ',ref:f.ref,next:'গ্রাহককে উত্তর দিন (পাঠানোর আগে অপেক্ষায় থাকে)'},to.name+' চ্যাট '+f.ref+' গ্রহণ করলেন');float(to.dx+1,to.dy-1,'হস্তান্তর ✓','#2F6BFF');
-      to.releaseAt=T+14;}});
-  FLY=FLY.filter(f=>!(f.done&&f.t>1.2));
-  [byId('niham'),byId('sakib')].forEach(a=>{if(a.releaseAt&&T>a.releaseAt&&a.id==='niham'){a.releaseAt=0;setA(a,{status:'waiting',task:'নতুন চ্যাটের অপেক্ষা',ref:'—',next:'হস্তান্তর এলে গ্রহণ করুন'},a.name+': চ্যাট সম্পন্ন');}});
-  const sa=byId('supportai');if(sa.status==='waiting'&&Math.random()<dt*.04)handoff(false);
-  // background chatter
-  if(Math.random()<dt*.05){const m=byId('mamun');const L=['সরবরাহকারীর দর যাচাই','পণ্য রিস্টকের অর্ডার তৈরি','স্টক রিপোর্ট দেখা'];setA(m,{task:L[Math.floor(Math.random()*3)]},'');}
-  if(Math.random()<dt*.04){const r=byId('research');const L=['নতুন পণ্যের বাজারদর তুলনা','প্রতিযোগীর দাম দেখা','SEO কীওয়ার্ড তালিকা'];setA(r,{task:L[Math.floor(Math.random()*3)]},'');}
-  if(Math.random()<dt*.03&&byId('followai').status==='waiting'){setA(byId('followai'),{status:'working',task:'ফলো-আপ বার্তা প্রস্তুত',ref:'FU-S-'+Math.floor(Math.random()*90)},'ফলো-আপ AI: বার্তা প্রস্তুত');setTimeout(()=>setA(byId('followai'),{status:'waiting',task:'পরবর্তী ফলো-আপের অপেক্ষা',ref:'—'},''),6000);}
-  BIKES.forEach(b=>{b.t+=dt;b.x+=dt*2.6;b.y+=dt*1.3;});BIKES=BIKES.filter(b=>b.t<4);
-  FLOAT.forEach(f=>f.t+=dt);FLOAT=FLOAT.filter(f=>f.t<2.2);
-  AG.forEach(a=>{if(a.glow>0)a.glow-=dt*.5;});
-}
+function update(dt){T+=dt;FLOAT.forEach(f=>f.t+=dt);FLOAT=FLOAT.filter(f=>f.t<2.2);AG.forEach(a=>{if(a.glow>0)a.glow-=dt*.5;});}
 // ---------- HUD / panel
 let LIVE=null;
 const NA='সংযুক্ত নয়';
 function nv(x){return x==null?'—':NUM(x)}
 function statsHtml(){const L=LIVE||{};return [[nv(L.visitors_now),'অনলাইন ভিজিটর · Visitors'],[nv(L.orders_today),'আজকের অর্ডার · Orders'],[nv(L.packed_today),'প্যাক/শিপমেন্ট · Packed'],[nv(L.delivered_today),'ডেলিভার্ড · Delivered'],[nv(L.chat_waiting),'উত্তরের অপেক্ষায় চ্যাট · Chats waiting'],[L.sales_today==null?'—':'৳'+NUM(L.sales_today),'আজকের বিক্রি · Sales']].map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join('')}
-function applyStaff(L){(L.staff||[]).forEach(s=>{const a=AG.find(x=>x.id===s.key);if(!a)return;a.real=true;a.realName=s.name;
-  a.status=s.state==='working'?'working':'waiting';a.task=s.state==='offline'?'অফলাইন · Offline (সিস্টেমে নেই)':(s.task||(s.state==='working'?'কাজ করছেন':'অনলাইন · কাজের অপেক্ষায়'));a.ref=s.ref||'—';a.next=s.state==='working'?'চলমান':'নতুন কাজের অপেক্ষা';a.src='ডিউটিফ্রি সিস্টেম লগ';a.upd=(s.last||Math.floor(Date.now()/1000))*1000;a.offline=s.state==='offline';});
-  const ev=L.events||[];if(ev.length){FEED.length=0;ev.forEach(e=>FEED.push({t:new Date(e.t*1000),who:e.who,text:e.text}));}}
+function applyStaff(L){(L.staff||[]).forEach(s=>{const a=AG.find(x=>x.id===s.key);if(!a)return;a.real=true;a.uid=s.uid;a.realName=s.name;a.state=s.state;
+  a.status=s.state==='working'?'working':'waiting';
+  const off=s.state==='offline';a.task=off?'অফলাইন · সিস্টেমে নেই':(s.task||(s.state==='working'?'কাজ করছেন':s.state==='break'?'বিরতিতে':s.state==='away'?'দূরে আছেন':'অনলাইন · কাজের অপেক্ষায়'));
+  a.ref=s.ref||'—';a.next='';a.src='ডিউটিফ্রি সিস্টেম লগ + স্টাফ মনিটর';a.upd=s.last?s.last*1000:0;a.offline=off;a.mon={page:s.page,page_min:s.page_min,seen_min:s.seen_min,active_min:s.active_min,first:s.first,chat_wait:s.chat_wait};});
+  (L.ai||[]).forEach(s=>{const a=AG.find(x=>x.id===s.key);if(!a)return;a.real=true;a.state=s.state;a.status=s.state==='working'?'working':'waiting';a.task=s.task||(s.nolog?'আলাদা লগ সংযুক্ত নয়':'কাজের অপেক্ষায়');a.ref=s.ref||'—';a.upd=s.at?s.at*1000:0;a.src=s.nolog?NA:'সিস্টেম লগ';});
+  const ai=(L.ai||[]).filter(x=>x.at).sort((p,q)=>q.at-p.at)[0],ad=byId('admin');if(ad){const wk=(L.ai||[]).some(x=>x.state==='working');ad.real=true;ad.state=wk?'working':'waiting';ad.status=wk?'working':'waiting';ad.task=ai?'সমন্বয়: '+ai.task:'AI টিম পর্যবেক্ষণ';ad.ref=ai?ai.ref||'—':'—';ad.upd=ai?ai.at*1000:0;ad.src='AI টিমের লগ থেকে';}
+  (L.tasks||[]).length;const ev=L.events||[];FEED.length=0;ev.forEach(e=>FEED.push({t:new Date(e.t*1000),who:e.who,text:e.text}));}
 function pipeHtml(){const L=LIVE;if(!L)return 'লোড হচ্ছে…';const g=L.stage||{};const rows=[['নিউ · New',g.new],['পেন্ডিং · Pending',g.pending],['অ্যাপ্রুভড · Approved (AI '+NUM(L.approved_ai||0)+' / MANUAL '+NUM(L.approved_manual||0)+')',g.approved],['প্যাকেজিং · Packaging',g.packaging],['শিপমেন্ট · Shipment',g.shipment],['লেট ডেলিভারি · Late',g.late]];
   let h=rows.map(([l,n])=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${l}</span><b>${nv(n)}</b></div>`).join('');
   if(L.recent&&L.recent.length)h+='<div style="margin-top:6px;color:var(--mut);font-weight:700">সর্বশেষ অর্ডার</div>'+L.recent.map(r=>`<div style="display:flex;justify-content:space-between;padding:1px 0"><span>#${r.id} · ${r.status}${r.src?' · '+r.src:''}</span><b>৳${NUM(r.total)}</b></div>`).join('');
@@ -180,22 +152,43 @@ poll();setInterval(poll,10000);
 let lastHud=0;
 function hudUpdate(now){if(now-lastHud<250)return;lastHud=now;
   document.getElementById('clock').textContent=TFMT.format(new Date())+' · ঢাকা'+(SC.night?' · রাত':' · দিন');
-  const online=VIS.length+38;document.getElementById('stats').innerHTML=statsHtml();
-  const ms=[['১০টি অর্ডার প্যাক করুন',Math.min(packed,10),10],['৫টি পার্সেল কুরিয়ারে দিন',Math.min(shipped,5),5],['সব চ্যাটের উত্তরে হস্তান্তর',Math.min(2+FEED.filter(f=>f.text.includes('হস্তান্তর')).length,5),5]];
-  document.getElementById('missions').innerHTML=ms.map(([t,v,m])=>`<div class="mission">${t} <b style="float:right">${NUM(v)}/${NUM(m)}</b><div class="bar"><i style="width:${v/m*100}%"></i></div></div>`).join('');
+  document.getElementById('stats').innerHTML=statsHtml();
+  tasksHtml();
   document.getElementById('feedrows').innerHTML=FEED.slice(0,6).map(f=>`<div class="row"><time>${TFMT.format(f.t)}</time><span><b>${f.who}</b> · ${f.text}</span></div>`).join('')||'<div class="row">অপেক্ষা…</div>';
   side();}
+const ST={working:['কাজ চলছে','#E3F5EA','#0A6B37'],waiting:['অপেক্ষায়','#FFF4D6','#7A5200'],away:['দূরে · Away','#EEF3FA','#44546a'],break:['বিরতি · Break','#EEF3FA','#44546a'],offline:['অফলাইন','#F1F1F1','#666']};
+const PRI={urgent:'জরুরি',high:'উচ্চ',normal:'সাধারণ',low:'নিম্ন'};
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MIN=n=>n==null?'—':NUM(n)+' মি.';
+function tasksFor(a){return ((LIVE&&LIVE.tasks)||[]).filter(t=>t.key===a.id);}
 function side(){const el=document.getElementById('side');let h='';
-  if(sel.t==='agent'){const a=byId(sel.id);const c=a.status==='working'?['কাজ চলছে','#E3F5EA','#0A6B37']:['অপেক্ষায়','#FFF4D6','#7A5200'];
-    h=`<div style="font-size:12px;color:var(--mut)">${a.role} · ${a.zone}</div><h2>${a.name} <span class="chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span></h2>
-    <dl><dt>বর্তমান কাজ</dt><dd>${a.task}</dd><dt>রেফারেন্স</dt><dd>${a.ref}</dd><dt>শেষ আপডেট</dt><dd>${TFMT.format(new Date(a.upd))}</dd><dt>পরবর্তী ধাপ</dt><dd>${a.next}</dd><dt>ডেটার উৎস</dt><dd>${a.src}${a.real?' (রিয়েল)':' (নমুনা)'}</dd></dl>
-    <div style="font-size:12px;color:var(--mut);margin:12px 0 4px">সাম্প্রতিক ঘটনা</div>${a.hist.map(e=>`<div style="font-size:12px;margin:3px 0"><span style="color:var(--mut)">${TFMT.format(e.t)}</span> ${e.text}</div>`).join('')||'<div style="font-size:12px;color:var(--mut)">এখনও কিছু নেই</div>'}`;}
-  else if(sel.t==='step'){const i=STEPS.findIndex(s=>s.id===sel.id),s=STEPS[i];const mx=Math.max(...s.src.map(x=>x[1]),1);
-    h=`<div style="font-size:12px;color:var(--mut)">Storefront ধাপ</div><h2>${s.label}</h2><div class="stat"><div><b>${NUM(stepCount(i))}</b><small>সক্রিয় ভিজিটর</small></div><div><b style="font-size:16px">${s.label}</b><small>বর্তমান ধাপ</small></div></div>
-    <div style="font-size:12px;color:var(--mut);margin:12px 0 4px">ট্রাফিকের উৎস</div>${s.src.map(x=>`<div class="src"><span class="n">${x[0]}</span><div class="bar"><i style="width:${x[1]/mx*100}%"></i></div><b>${NUM(x[1])}</b></div>`).join('')}
-    <div style="font-size:12px;color:var(--mut);margin:12px 0 4px">আনুমানিক শহর</div>${s.cities.map(c=>`<span class="chip" style="background:#EEF3FA;margin:2px">${c}</span>`).join('')}<div class="hint">ভিজিটর নামবিহীন; আইপি, ফোন বা নাম দেখানো হয় না।</div>`;}
-  else{const o=ORD.find(x=>x.id===sel.id)||ORD[0];if(!o){h='<h2>কোনো অর্ডার নেই</h2>';}else{const N=['অর্ডার যাচাই','অনুমোদন','প্যাকিং','কুরিয়ার'];h=`<div style="font-size:12px;color:var(--mut)">অর্ডার (নমুনা)</div><h2>${o.id}</h2>`+N.map((g,i)=>`<div class="stg ${i<o.stage?'done':i===o.stage?'cur':''}"><i></i><b>${g}</b><span style="margin-left:auto;font-size:12px">${i<o.stage?'সম্পন্ন':i===o.stage?'এখন এখানে':'বাকি'}</span></div>`).join('')+(o.stage>=4?'<div class="hint">কুরিয়ারে রওনা হয়েছে</div>':'');}}
-  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;}}
+  if(sel.t==='assign'){const P=(LIVE&&LIVE.people)||[];const pre=sel.pre||'';
+    h=`<h2>নতুন কাজ দিন</h2><div class="hint" style="margin:0 0 8px">কাজটি staff_tasks-এ যাবে; স্টাফ নিজের অ্যাপে/টাস্ক পেজে দেখবে।</div>
+    <form id="tf" onsubmit="return false"><label class="fl2">কাকে</label><select name="to" id="tf_to"><option value="">— বাছুন —</option>${P.map(p=>`<option value="u${p.id}"${pre==='u'+p.id?' selected':''}>${esc(p.name)} (${esc(p.role)})</option>`).join('')}<option value="research"${pre==='research'?' selected':''}>গবেষণা ডেস্ক · Research</option><option value="recharge"${pre==='recharge'?' selected':''}>রিচার্জ ডেস্ক · Recharge</option></select>
+    <label class="fl2">কাজ / গবেষণার বিষয়</label><input id="tf_t" maxlength="200" placeholder="যেমন: ইলেকট্রনিক্সের প্রতিযোগী দাম তুলনা">
+    <label class="fl2">বিস্তারিত</label><textarea id="tf_d" rows="3" maxlength="1500"></textarea>
+    <label class="fl2">অগ্রাধিকার</label><select id="tf_p"><option value="normal">সাধারণ</option><option value="high">উচ্চ</option><option value="urgent">জরুরি</option><option value="low">নিম্ন</option></select>
+    <label class="fl2">শেষ সময় (ঐচ্ছিক)</label><input id="tf_due" type="datetime-local">
+    <div style="margin-top:10px;display:flex;gap:6px"><button class="pri" id="tf_go">কাজ দিন</button><button id="tf_x">বাতিল</button></div><div id="tf_m" class="hint"></div></form>`;}
+  else{const a=byId(sel.id)||AG[0];const c=ST[a.state||a.status]||ST.waiting;const lk=(LINKS[a.id]||[]).map(l=>`<a class="lk" href="${l[1]}" target="_blank" rel="noopener">${l[0]} ↗</a>`).join('');const tk=tasksFor(a);
+    h=`<div style="font-size:12px;color:var(--mut)">${esc(a.role)} · ${esc(a.zone)}</div><h2>${esc(a.realName||a.name)} <span class="chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span></h2>
+    <div class="lkrow">${lk}</div>
+    <dl><dt>বর্তমান কাজ</dt><dd>${esc(a.task)}</dd><dt>রেফারেন্স</dt><dd>${esc(a.ref)}</dd><dt>শেষ কাজ</dt><dd>${a.upd?TFMT.format(new Date(a.upd)):'—'}</dd>`+
+    (a.mon?`<dt>মনিটর · এখন খোলা পেজ</dt><dd>${esc(a.mon.page||'—')}${a.mon.page_min!=null?' · '+MIN(a.mon.page_min):''}</dd><dt>আজ সক্রিয় সময়</dt><dd>${MIN(a.mon.active_min)}${a.mon.first?' · প্রথম লগইন '+esc(a.mon.first):''}</dd><dt>সর্বশেষ দেখা গেছে</dt><dd>${a.mon.seen_min==null?'—':(a.mon.seen_min<1?'এইমাত্র':MIN(a.mon.seen_min)+' আগে')}</dd>`+(a.mon.chat_wait?`<dt>উত্তরের অপেক্ষায় চ্যাট</dt><dd>${NUM(a.mon.chat_wait)}</dd>`:''):'')+
+    `<dt>ডেটার উৎস</dt><dd>${esc(a.src)}</dd></dl>
+    <div style="font-size:12px;color:var(--mut);margin:12px 0 4px">দেওয়া কাজ (${NUM(tk.length)})</div>${tk.map(t=>taskRow(t)).join('')||'<div style="font-size:12px;color:var(--mut)">কোনো খোলা কাজ নেই</div>'}
+    <button class="pri" style="margin-top:8px" onclick="assignTo('${a.id}')">＋ ${esc(a.realName||a.name)}-কে কাজ দিন</button>`;}
+  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;bindAssign();}}
+function taskRow(t){const due=t.due?' · শেষ '+TFMT.format(new Date(t.due*1000)):'';return `<div class="trow"><b>${esc(t.title)}</b><span class="chip" style="background:#EEF3FA">${PRI[t.prio]||t.prio}</span><div style="font-size:11px;color:var(--mut)">${t.status==='in_progress'?'চলছে':t.status==='waiting'?'অপেক্ষায়':'খোলা'}${due}</div><div style="margin-top:3px"><button onclick="taskSet(${t.id},'in_progress')">শুরু</button> <button onclick="taskSet(${t.id},'done')">সম্পন্ন</button> <button onclick="taskSet(${t.id},'cancelled')">বাতিল</button></div></div>`;}
+function tasksHtml(){const T2=(LIVE&&LIVE.tasks)||[];const h=T2.slice(0,8).map(t=>{const a=AG.find(x=>x.id===t.key);return `<div class="mission"><b>${esc(t.title)}</b><div style="color:var(--mut)">${a?esc(a.realName||a.name):'—'} · ${PRI[t.prio]||t.prio}</div></div>`}).join('')||'<div style="color:var(--mut)">কোনো খোলা কাজ নেই। "＋ কাজ দিন" চাপুন।</div>';const e=document.getElementById('tasks');if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h;}}
+function assignTo(id){const a=byId(id);sel={t:'assign',pre:a&&a.uid?'u'+a.uid:(id==='research'||id==='recharge'?id:'')};side();}
+async function post(url,body){const r=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(j.errors&&Object.values(j.errors)[0][0])||'ব্যর্থ');return j;}
+async function taskSet(id,status){try{await post('/admin/live-office/task/'+id,{status});await poll();side();}catch(e){alert&&0;}}
+function bindAssign(){const g=document.getElementById('tf_go');if(!g)return;document.getElementById('tf_x').onclick=()=>{sel={t:'agent',id:'ceo'};side();};
+  g.onclick=async()=>{const v=document.getElementById('tf_to').value,m=document.getElementById('tf_m');const b={title:document.getElementById('tf_t').value.trim(),description:document.getElementById('tf_d').value,priority:document.getElementById('tf_p').value};const du=document.getElementById('tf_due').value;if(du)b.due_at=du;
+    if(v.startsWith('u'))b.assigned_to=+v.slice(1);else if(v)b.department=v;if(!b.title){m.textContent='কাজের বিষয় লিখুন';return;}
+    try{g.disabled=true;await post('/admin/live-office/task',b);m.textContent='কাজ দেওয়া হয়েছে ✓';await poll();setTimeout(()=>{sel={t:'agent',id:(AG.find(a=>('u'+a.uid)===v)||{id:v==='research'||v==='recharge'?v:'ceo'}).id};side();},700);}catch(e){m.textContent='ব্যর্থ: '+e.message;g.disabled=false;}};
+  document.getElementById('newtask-bind')&&0;}
 // ================= 3D scene =================
 const stageEl=document.getElementById('stage'),labelsEl=document.getElementById('labels');
 const R=new THREE.WebGLRenderer({antialias:true});
@@ -243,14 +236,14 @@ const SCRW=1024,SCRH=300;const scrCanvas=document.createElement('canvas');scrCan
 const scrTex=new THREE.CanvasTexture(scrCanvas);scrTex.encoding=THREE.sRGBEncoding;scrTex.anisotropy=8;let scrBtns=[];
 const scrFrame=add(scene,BX(9.5,2.9,.12),M(0x0e1b2f,.4,.3),9,2.0,.06);
 const scrMesh=new THREE.Mesh(new THREE.PlaneGeometry(9.1,9.1*SCRH/SCRW),new THREE.MeshBasicMaterial({map:scrTex,toneMapped:false}));scrMesh.position.set(9,2.0,.13);scene.add(scrMesh);scrMesh.userData.screen=true;
-function drawScreen(){const c=scrCtx;const g=c.createLinearGradient(0,0,0,SCRH);g.addColorStop(0,'#17315A');g.addColorStop(1,'#0C1B36');c.fillStyle=g;c.fillRect(0,0,SCRW,SCRH);
-  c.fillStyle='#fff';c.font='700 30px "Hind Siliguri",sans-serif';c.fillText('STOREFRONT · লাইভ ভিজিটর',28,46);c.fillStyle='#7FE3A6';c.beginPath();c.arc(SCRW-40,34,9+Math.sin(T*4)*2,0,7);c.fill();
-  scrBtns=[];for(let i=0;i<5;i++){const bx=28+i*196,by=70,bw=180,bh=120;const on=sel.t==='step'&&sel.id===STEPS[i].id;c.fillStyle=on?'#E8590C':'rgba(255,255,255,.12)';rr(c,bx,by,bw,bh,18);c.fill();
-    c.fillStyle='#fff';c.textAlign='center';c.font='600 26px "Hind Siliguri",sans-serif';c.fillText(STEPS[i].label,bx+bw/2,by+38);c.font='700 54px "Hind Siliguri",sans-serif';c.fillText(NUM(stepCount(i)),bx+bw/2,by+98);
-    if(i<4){c.fillStyle='rgba(255,255,255,.5)';c.font='700 34px sans-serif';c.fillText('›',bx+bw+8,by+70);}c.textAlign='left';scrBtns.push({x:bx,y:by,w:bw,h:bh,t:'step',id:STEPS[i].id});}
-  c.fillStyle='#9FB4C6';c.font='600 24px "Hind Siliguri",sans-serif';c.fillText('Recent Orders:',28,246);let ox=210;
-  ORD.slice(0,3).forEach(o=>{const on=sel.t==='order'&&sel.id===o.id;const lb=o.id+' · '+(['যাচাই','অনুমোদন','প্যাকিং','কুরিয়ার','রওনা'][o.stage]);c.font='600 24px "Hind Siliguri",sans-serif';const w=c.measureText(lb).width+30;
-    c.fillStyle=on?'#E8590C':'rgba(255,255,255,.16)';rr(c,ox,222,w,38,19);c.fill();c.fillStyle='#fff';c.fillText(lb,ox+15,248);scrBtns.push({x:ox,y:222,w,h:38,t:'order',id:o.id});ox+=w+12;});
+function drawScreen(){const c=scrCtx;const g=c.createLinearGradient(0,0,0,SCRH);g.addColorStop(0,'#17315A');g.addColorStop(1,'#0C1B36');c.fillStyle=g;c.fillRect(0,0,SCRW,SCRH);const L=LIVE||{};
+  c.fillStyle='#fff';c.font='700 30px "Hind Siliguri",sans-serif';c.fillText('STOREFRONT · লাইভ',28,46);c.fillStyle=LIVE?'#7FE3A6':'#8894a8';c.beginPath();c.arc(SCRW-40,34,9+Math.sin(T*4)*2,0,7);c.fill();
+  scrBtns=[];const st=L.stage||{};const tiles=[['ভিজিটর এখন',L.visitors_now],['আজকের অর্ডার',L.orders_today],['নিউ',st.new],['পেন্ডিং',st.pending],['অ্যাপ্রুভড',st.approved]];
+  tiles.forEach((t,i)=>{const bx=28+i*196,by=70,bw=180,bh=120;c.fillStyle='rgba(255,255,255,.12)';rr(c,bx,by,bw,bh,18);c.fill();
+    c.fillStyle='#fff';c.textAlign='center';c.font='600 26px "Hind Siliguri",sans-serif';c.fillText(t[0],bx+bw/2,by+38);c.font='700 54px "Hind Siliguri",sans-serif';c.fillText(t[1]==null?'—':NUM(t[1]),bx+bw/2,by+98);c.textAlign='left';});
+  c.fillStyle='#9FB4C6';c.font='600 24px "Hind Siliguri",sans-serif';c.fillText('সর্বশেষ অর্ডার:',28,246);let ox=240;
+  (L.recent||[]).slice(0,3).forEach(o=>{const lb='#'+o.id+' · '+o.status;c.font='600 24px "Hind Siliguri",sans-serif';const w=c.measureText(lb).width+30;
+    c.fillStyle='rgba(255,255,255,.16)';rr(c,ox,222,w,38,19);c.fill();c.fillStyle='#fff';c.fillText(lb,ox+15,248);ox+=w+12;});
   scrTex.needsUpdate=true;}
 // ---------- builders
 function makePerson(cc){const g=new THREE.Group();const skin=M(cc.skin,.55),shirt=M(cc.shirt,.7),pants=M(cc.pants||0x2b3a55,.8),hairM=M(cc.hair,.55),shoe=M(0x1d2433,.5);
@@ -323,7 +316,7 @@ let focus3=null;
 const DEF={t:new THREE.Vector3(8,0,6),p:new THREE.Vector3(26,19,27)};
 function goto(t,p){focus3={t:new THREE.Vector3(...t),p:new THREE.Vector3(...p)};}
 controls.addEventListener('start',()=>{focus3=null;});
-function fit(){const asp=innerWidth/innerHeight;const k=asp<1.3?1.45:1.12;goto([8,0,6.4],[8+15*k,11.4*k,6.4+16*k]);}
+function fit(){const asp=innerWidth/innerHeight;const k=asp<1.3?1.6:1.3;goto([8,0,6.4],[8+15*k,11.4*k,6.4+16*k]);}
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
 // ---------- sync + render
 const tmp=new THREE.Vector3();
@@ -370,13 +363,10 @@ function frame(){requestAnimationFrame(frame);const now=performance.now();const 
 // ---------- buttons
 document.getElementById('zin').onclick=()=>{focus3=null;const d=camera.position.clone().sub(controls.target).multiplyScalar(.8);camera.position.copy(controls.target.clone().add(d));};
 document.getElementById('zout').onclick=()=>{focus3=null;const d=camera.position.clone().sub(controls.target).multiplyScalar(1.25);camera.position.copy(controls.target.clone().add(d));};
-document.getElementById('zfit').onclick=fit;
-document.getElementById('d1').onclick=()=>{sel={t:'agent',id:'supportai'};handoff(true);goto([9,0,4],[21,11,20]);setTimeout(()=>{sel={t:'agent',id:FLY[0]?FLY[0].to.id:'niham'}},2200);};
-document.getElementById('d2').onclick=()=>{const v=spawnVisitor(true);sel={t:'step',id:'browse'};goto([8,0,3],[20,10,19]);
-  const w=setInterval(()=>{if(v.gone){clearInterval(w);return;}if(v.step>=0&&v.step<4&&v.state!=='leave')sel={t:'step',id:STEPS[v.step].id};if(v.step===4&&ORD[0])sel={t:'order',id:ORD[0].id};const o=ORD[0];if(o&&o.stage===2){sel={t:'agent',id:'mehedi'};goto([4,0,8],[15,10,21]);clearInterval(w);}},300);};
+document.getElementById('zfit').onclick=fit;document.getElementById('newtask').onclick=()=>{sel={t:'assign'};side();};
 addEventListener('resize',resize);
 resize();fit();camera.position.copy(focus3.p);controls.target.copy(focus3.t);focus3=null;
-spawnVisitor(false);VIS[0].x=5;spawnVisitor(false);VIS[1].x=9;log('সিস্টেম','নমুনা ডেটা দিয়ে লাইভ অফিস চলছে');
+
 (document.fonts&&document.fonts.load?document.fonts.load('700 30px "Hind Siliguri"').catch(()=>{}):Promise.resolve()).then(()=>{drawScreen();requestAnimationFrame(frame);});
 
 // ---------- Typing sound (synthesised keyboard; starts only after a click because browsers block auto-audio)
