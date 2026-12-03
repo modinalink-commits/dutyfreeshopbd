@@ -133,6 +133,39 @@ td.r,th.r{text-align:right}
 .fun{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 10px;font-size:12px;color:var(--mut)}
 .fun span{background:#F1F7F6;border:1px solid var(--bd);border-radius:999px;padding:2px 11px}.fun b{color:var(--teal)}
 @media (prefers-reduced-motion:reduce){.sp i,.fc,.fo div{animation:none!important}}
+
+.pf{position:absolute;pointer-events:none}
+.pf img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
+.pf .fg{position:absolute;inset:0;transform-origin:50% 100%;will-change:transform}
+.pf.idle .fg{animation:fgI calc(5s/var(--s)) ease-in-out infinite}
+.pf.work .fg{animation:fgW calc(2.6s/var(--s)) ease-in-out infinite}
+.pf.work.m-type .fg{animation:fgK calc(1.1s/var(--s)) ease-in-out infinite}
+.pf.work.m-scan .fg{animation:fgS calc(2.4s/var(--s)) ease-in-out infinite}
+.pf.work.m-ai .fg{animation:fgF 2.2s ease-in-out infinite;transform-origin:50% 50%}
+.pf.work.m-read .fg{animation:fgR calc(3s/var(--s)) ease-in-out infinite}
+.pf.work .hd{animation:hdT calc(1.9s/var(--s)) ease-in-out infinite}
+.pf.work.m-type .hd{animation:hdN calc(1.4s/var(--s)) ease-in-out infinite}
+.pf.work.m-ai .hd{animation:hdA 2.6s ease-in-out infinite}
+.pf.work.m-talk .am{animation:amT calc(2.2s/var(--s)) ease-in-out infinite}
+.pf.work.m-scan .am{animation:amS calc(1.5s/var(--s)) ease-in-out infinite}
+.pf.work.m-type .am{animation:amK calc(.55s/var(--s)) ease-in-out infinite}
+.pf.work.m-read .am{animation:amR calc(3.4s/var(--s)) ease-in-out infinite}
+.pf.idle .hd{animation:hdI 6s ease-in-out infinite}
+@keyframes fgI{0%,100%{transform:scale(1)}50%{transform:scale(1.012,1.02)}}
+@keyframes fgW{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-1.8%) rotate(-1.6deg)}65%{transform:translateY(.5%) rotate(1.4deg)}}
+@keyframes fgK{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-1.6%) rotate(-1.3deg)}60%{transform:translateY(.4%) rotate(1.2deg)}}
+@keyframes fgS{0%,100%{transform:translateX(-3.5%)}50%{transform:translateX(3.5%) translateY(-1%)}}
+@keyframes fgF{0%,100%{transform:translateY(0)}50%{transform:translateY(-6%)}}
+@keyframes fgR{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.5%) rotate(1.2deg)}}
+@keyframes hdT{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg) translateY(-2%)}50%{transform:rotate(4deg)}78%{transform:rotate(-3deg) translateY(-1%)}}
+@keyframes hdN{0%,100%{transform:rotate(0) translateY(0)}35%{transform:rotate(5deg) translateY(2%)}70%{transform:rotate(-4deg) translateY(-1%)}}
+@keyframes hdA{0%,100%{transform:rotate(0)}30%{transform:rotate(-12deg)}70%{transform:rotate(11deg)}}
+@keyframes hdI{0%,100%{transform:rotate(0)}50%{transform:rotate(1.2deg)}}
+@keyframes amT{0%,100%{transform:rotate(0)}40%{transform:rotate(-6deg) translateY(-2%)}75%{transform:rotate(4deg)}}
+@keyframes amS{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}
+@keyframes amK{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(2%,-3%) rotate(-3deg)}}
+@keyframes amR{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg) translateY(-3%)}}
+@media (prefers-reduced-motion:reduce){.pf .fg,.pf .hd,.pf .am{animation:none!important}}
 </style>
 </head>
 <body>
@@ -152,7 +185,7 @@ td.r,th.r{text-align:right}
     <section class="card left">
       <div class="lh"><div><h2>অফিস</h2><p id="deskcount"></p></div>
         <div class="seg" role="group" aria-label="ডেস্ক ফিল্টার"><button data-f="all" aria-pressed="true">সব</button><button data-f="human" aria-pressed="false">মানব</button><button data-f="ai" aria-pressed="false">AI</button></div></div>
-      <div class="photo"><img src="/live-office-photo.webp" alt="Sales ও Support ডেস্ক, AI Operations, Packing Room এবং স্টোরফ্রন্টের স্ক্রিনসহ DutyFreeBD অফিস" width="1672" height="941"><div id="sp"></div><div id="fn"></div><div id="hs" style="position:absolute;inset:0"></div></div>
+      <div class="photo"><img src="/live-office-clean.webp" alt="Sales ও Support ডেস্ক, AI Operations, Packing Room এবং স্টোরফ্রন্টের স্ক্রিনসহ DutyFreeBD অফিস" width="1672" height="941"><div id="sp"></div><div id="ps"></div><div id="fn"></div><div id="hs" style="position:absolute;inset:0"></div></div>
       <div class="fun" id="funrow"></div>
       <div class="legend"><div><span><i style="background:var(--ok)"></i>মানব কাজে</span><span><i style="background:var(--ai)"></i>AI কাজে</span><span><i style="background:var(--wait)"></i>অপেক্ষায়</span><span><i style="background:var(--off)"></i>অফলাইন / সংযুক্ত নয়</span></div><div id="lostat"></div></div>
     </section>
@@ -274,20 +307,36 @@ function renderCost(){const C=(LIVE&&LIVE.cost)||null;const el=document.getEleme
 const PH={w:1672,h:941};
 // [desk, anim, x,y,w,h (px on photo), duration, delay]
 const SP=[
- ['ceo','head',140,378,95,75,4.2,0],['ceo','type',165,425,90,52,.5,.2],
- ['sakib','talk',95,500,135,135,2.6,0],['sakib','body',50,590,190,175,5,.3],
- ['niham','talk',350,478,130,130,2.9,.4],['niham','body',335,580,150,90,5.5,0],
- ['recharge','head',575,560,125,135,3.8,.2],['recharge','type',500,740,110,95,.36,0],['recharge','body',520,690,260,251,6,.5],
- ['research','head',1135,530,135,140,4.4,.6],['research','type',1385,715,110,85,.4,.1],['research','body',1150,640,300,301,6,0],
- ['mehedi','scan',1385,328,125,215,2.4,0],['mehedi','scan',1318,328,72,100,2.9,.8],
- ['islam','scan',1525,358,120,125,2.7,.4],
  ['mamun','head',455,340,150,90,4.6,.3],['marketing','head',600,335,190,95,5,1],
- ['admin','ai',965,312,80,92,1.8,0],['supportai','scr',868,318,104,58,1.3,0],['ordersai','scr',1038,318,104,66,1.3,.4]
+ ['supportai','scr',868,318,104,58,1.3,0],['ordersai','scr',1038,318,104,66,1.3,.4]
 ];
+// real cut-out people: [desk, file, x,y,w,h on the photo, head clip [x,y,w,h]|0, arm clip|0, arm pivot, mode, speed]
+const PS=[
+ ['ceo','ceo',122,381,123,108,[28,0,45,40],[60,40,63,60],'10% 20%','read',1],
+ ['sakib','sakib',53,510,178,251,[57,0,95,110],[107,75,71,80],'30% 90%','talk',1],
+ ['niham','niham',347,478,131,170,[3,0,105,108],[93,50,38,55],'30% 90%','talk',1.15],
+ ['recharge','recharge',518,564,256,365,[62,1,125,135],0,'50% 50%','type',1],
+ ['research','research',1146,536,177,216,[0,0,150,125],[119,84,58,130],'40% 5%','type',1.2],
+ ['mehedi','mehedi',1385,325,114,220,[40,0,55,58],[45,68,69,55],'0% 20%','scan',1],
+ ['islam','islam',1533,365,83,123,[2,0,65,58],[32,50,51,35],'0% 20%','scan',1.25],
+ ['mehedi','packer',1326,332,54,103,0,0,'50% 50%','scan',.8],
+ ['robot','robot',971,316,62,75,[9,0,45,45],0,'50% 50%','ai',1]
+];
+function buildPs(){const el=document.getElementById('ps');
+  el.innerHTML=PS.map(([d,f,x,y,w,h,hd,am,pv,m,sp])=>{
+    const clip=r=>`clip-path:inset(${r[1]/h*100}% ${(w-r[0]-r[2])/w*100}% ${(h-r[1]-r[3])/h*100}% ${r[0]/w*100}%)`;
+    const src=`/office/${f}.webp`;
+    return `<div class="pf m-${m}" data-d="${d}" style="left:${x/PH.w*100}%;top:${y/PH.h*100}%;width:${w/PH.w*100}%;height:${h/PH.h*100}%;--s:${sp}"><div class="fg"><img src="${src}" alt="">`+
+     (hd?`<img class="hd" src="${src}" alt="" style="${clip(hd)};transform-origin:${(hd[0]+hd[2]/2)/w*100}% ${(hd[1]+hd[3])/h*100}%">`:'')+
+     (am?`<img class="am" src="${src}" alt="" style="${clip(am)};transform-origin:${pv}">`:'')+`</div></div>`}).join('');}
+function renderPs(){document.querySelectorAll('#ps .pf').forEach(e=>{let st=spState(e.dataset.d);
+  if(e.dataset.d==='robot'){st=['admin','supportai','ordersai','followai'].some(k=>spState(k)==='work')?'work':'idle';}
+  e.classList.remove('work','idle');if(st!=='off')e.classList.add(st);});}
+
 function spState(id){const d=byId(id);if(!d)return 'off';const v=view(d);return v.state==='work'?'work':(v.state==='wait'?'idle':'off');}
 function buildSp(){const el=document.getElementById('sp');
   el.innerHTML=SP.map((p,i)=>{const [,a,x,y,w,h,du,dl]=p;const bx=x/(PH.w-w)*100,by=y/(PH.h-h)*100;
-    return `<div class="sp k-${a==='ai'?'ai':a}" data-d="${p[0]}" style="left:${x/PH.w*100}%;top:${y/PH.h*100}%;width:${w/PH.w*100}%;height:${h/PH.h*100}%;--d:${du}s;--dl:${dl}s"><i style="background-image:url(/live-office-photo.webp);background-size:${PH.w/w*100}% auto;background-position:${bx}% ${by}%"></i></div>`}).join('');}
+    return `<div class="sp k-${a==='ai'?'ai':a}" data-d="${p[0]}" style="left:${x/PH.w*100}%;top:${y/PH.h*100}%;width:${w/PH.w*100}%;height:${h/PH.h*100}%;--d:${du}s;--dl:${dl}s"><i style="background-image:url(/live-office-clean.webp);background-size:${PH.w/w*100}% auto;background-position:${bx}% ${by}%"></i></div>`}).join('');}
 function renderSp(){document.querySelectorAll('#sp .sp').forEach(e=>{let st=spState(e.dataset.d);
   if(e.dataset.d==='admin'){const any=['admin','supportai','ordersai','followai'].some(k=>spState(k)==='work');st=any?'work':'idle';}
   e.classList.remove('work','idle');if(st!=='off')e.classList.add(st);});}
@@ -300,13 +349,13 @@ function renderFn(){const L=LIVE||{},F=L.funnel||{};const el=document.getElement
    `<div class="fo" style="left:83%;top:17.2%">${rc.map((r,i)=>`<div class="${isNew&&i===0?'new':''}">✓ #${esc(r.id)} ৳${NUM(r.total)} · ${esc(r.status)}</div>`).join('')||'<div>অর্ডার নেই</div>'}</div>`;
   document.getElementById('funrow').innerHTML=LIVE?`<span>এখন অনলাইন <b>${nv(L.visitors_now)}</b></span><span>প্রোডাক্ট (১৫ মি.) <b>${nv(F.product)}</b></span><span>কার্ট (১৫ মি.) <b>${nv(F.cart)}</b></span><span>চেকআউট (১৫ মি.) <b>${nv(F.checkout)}</b></span><span>আজ অর্ডার <b>${nv(L.orders_today)}</b></span>`:'';}
 
-function renderAll(){renderSp();renderFn();renderKpis();renderScore();renderHs();renderSide();renderTasks();renderFeed();renderDeps();renderCost();}
+function renderAll(){renderPs();renderSp();renderFn();renderKpis();renderScore();renderHs();renderSide();renderTasks();renderFeed();renderDeps();renderCost();}
 async function poll(){try{const r=await fetch('/admin/live-office/data',{headers:{'Accept':'application/json'},credentials:'same-origin'});if(!r.ok)throw 0;LIVE=await r.json();document.getElementById('lostat').textContent='রিয়েল ডেটা · '+TF.format(new Date())+' · প্রতি ১০ সেকেন্ডে';renderAll();}catch(e){document.getElementById('lostat').textContent='ডেটা পড়া যায়নি — আবার চেষ্টা হবে';}}
 document.querySelectorAll('.seg [data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.seg [data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHs();});
 document.querySelectorAll('#ctabs button').forEach(b=>b.onclick=()=>{ctab=b.dataset.c;renderCost();});
 document.getElementById('newtask').onclick=()=>{window.__pre='';mode='assign';renderSide();};
 setInterval(()=>{document.getElementById('clock').textContent=TF.format(new Date())+' · ঢাকা';},1000);
-buildSp();renderAll();poll();setInterval(poll,10000);
+buildPs();buildSp();renderAll();poll();setInterval(poll,10000);
 </script>
 </body>
 </html>

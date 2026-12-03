@@ -2047,4 +2047,13 @@ app/Http/Middleware/AnonHomeCacheable.php
 app/Support/StockGuardWatch.php
 app/Http/Controllers/LiveOfficeController.php
 resources/views/live_office.blade.php
-public/live-office-photo.webp
+public/live-office-clean.webp
+public/office/ceo.webp
+public/office/islam.webp
+public/office/mehedi.webp
+public/office/niham.webp
+public/office/packer.webp
+public/office/recharge.webp
+public/office/research.webp
+public/office/robot.webp
+public/office/sakib.webp
