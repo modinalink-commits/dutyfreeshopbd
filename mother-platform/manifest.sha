@@ -54,11 +54,11 @@ e92c5075c5266882f35b3a3e18bfe14f44d16178 resources/views/report_details.blade.ph
 69fea07d5dc90ef812b3d8f9d79c2109de84bdfd app/Console/Commands/MotherGuard.php
 67c84a3064d4a85f2672975db7d29c86b781dbd2 app/Http/Controllers/StoreController.php
 a17c2e3ce9064c2458ede910a325849cdf783e3c resources/views/store/layout.blade.php
-e019a820ae1ed38b812942426977fcae7a2f4140 resources/views/store/card.blade.php
+54f084d07e3659608cb0706e6fcc623b29a476b9 resources/views/store/card.blade.php
 4a5eb7ee8d7960886fcb97c690bbb604ec69eb1f resources/views/store/home_sec.blade.php
 b347b49acb15111b870698ac27cfe4de0b3eda52 resources/views/store/home.blade.php
 94f2cbd77b6dd59f371ed09133bfb9d25c1b53cb resources/views/store/category.blade.php
-e58744b8d0e3bfd6a4164a669304cca47f4065ce resources/views/store/product.blade.php
+0df3839fa9b51c4af0d32bb2c6f4013aa470777b resources/views/store/product.blade.php
 bb3768d278e3bf05865aa4877098a62d0d5039dc resources/views/store/search.blade.php
 5c5119931bc126cf9415b33585f8e94e03a9c8cf resources/views/store/track.blade.php
 347bb6ef69d6bd1da1bf7d431a5d70cf1a6ec564 resources/views/store/page.blade.php
