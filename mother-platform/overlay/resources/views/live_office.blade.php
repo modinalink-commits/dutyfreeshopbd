@@ -61,7 +61,7 @@ button:hover{filter:brightness(.97)}
 <body>
 <div id="stage"></div><div id="labels"></div>
 <div id="top" class="hud">
-  <div class="glass brand"><img src="/dutyfree-bd-logo-v3.png" alt="DutyFreeBD" style="height:26px;width:auto;display:block"><span>DutyFreeBD অফিস লাইভ</span><span class="pill live">● লাইভ</span><span class="pill admin">শুধু অ্যাডমিন</span><span class="pill samp" title="মানুষ/রোবটের চলাফেরা ডেমো অ্যানিমেশন; বাঁ পাশের সংখ্যাগুলো রিয়েল">অ্যানিমেশন নমুনা · সংখ্যা রিয়েল</span><a href="/admin/live-dashboard" style="font-size:12px;margin-left:8px;color:var(--mut)">← Live Dashboard</a></div>
+  <div class="glass brand"><img src="/dutyfree-bd-logo-v3.png" alt="DutyFreeBD" style="height:18px;width:auto;display:block"><span>DutyFreeBD অফিস লাইভ</span><span class="pill live">● লাইভ</span><span class="pill admin">শুধু অ্যাডমিন</span><span class="pill samp" title="মানুষ/রোবটের চলাফেরা ডেমো অ্যানিমেশন; বাঁ পাশের সংখ্যাগুলো রিয়েল">অ্যানিমেশন নমুনা · সংখ্যা রিয়েল</span><a href="/admin/live-dashboard" style="font-size:12px;margin-left:8px;color:var(--mut)">← Live Dashboard</a></div>
   <div class="glass btns">
     <span id="clock" style="align-self:center;padding:0 8px;font-size:13px;color:var(--mut)"></span>
     <button class="pri" id="d1">ডেমো ১ · AI থেকে Sales Agent</button>
@@ -74,7 +74,7 @@ button:hover{filter:brightness(.97)}
   <div class="glass card"><h4>অর্ডার পাইপলাইন · Order pipeline (রিয়েল)</h4><div id="pipe" style="font-size:12px"></div></div>
   <div class="glass card"><h4>মিশন · Missions (ডেমো)</h4><div id="missions"></div></div>
 </div>
-<div id="feed" class="hud glass card"><h4>লাইভ ঘটনা · Live feed (ডেমো)</h4><div id="feedrows"></div></div>
+<div id="feed" class="hud glass card"><h4>লাইভ ঘটনা · Live feed (রিয়েল স্টাফ কাজ)</h4><div id="feedrows"></div></div>
 <div id="side" class="hud glass"></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -114,8 +114,8 @@ const byId=id=>AG.find(a=>a.id===id);
 let VIS=[],ORD=[],FLY=[],FLOAT=[],BIKES=[],FEED=[],T=0,vcount=3000,ocount=1040,ordersToday=32,packed=9,shipped=7;
 let sel={t:'agent',id:'sakib'};
 const stepCount=i=>STEPS[i].base+VIS.filter(v=>v.step===i&&v.live!==false).length;
-function log(who,text){FEED.unshift({t:new Date(),who,text});FEED.length=30;}
-function setA(a,patch,text){Object.assign(a,patch,{upd:Date.now()});if(text){log(a.name,text);a.hist.unshift({t:new Date(),text});a.hist.length=5;}a.glow=1;}
+function log(who,text){if(window.LOLIVE)return;FEED.unshift({t:new Date(),who,text});FEED.length=30;}
+function setA(a,patch,text){if(a.real&&a.kind==='মানব')return;Object.assign(a,patch,{upd:Date.now()});if(text){log(a.name,text);a.hist.unshift({t:new Date(),text});a.hist.length=5;}a.glow=1;}
 function spawnVisitor(fast){const v={id:'V-'+(++vcount),x:.8,y:1.7,step:-1,tx:COLX[0],state:'walk',dwell:0,fast:!!fast,skin:Math.floor(Math.random()*4),shirt:['#F97316','#06B6D4','#A855F7','#EAB308','#EC4899','#22C55E'][Math.floor(Math.random()*6)],src:['Facebook','Instagram','সরাসরি','গুগল'][Math.floor(Math.random()*4)],city:['ঢাকা','চট্টগ্রাম','সিলেট','খুলনা','কুমিল্লা'][Math.floor(Math.random()*5)]};VIS.push(v);return v;}
 function newOrder(fast){const o={id:'S-'+(++ocount),stage:0,t:0,fast:!!fast,city:'ঢাকা'};ORD.unshift(o);ORD.length=Math.min(ORD.length,8);ordersToday++;float(10.4+1,3.2,'+১ অর্ডার','#E8590C');log('Storefront','নতুন অর্ডার '+o.id+' এসেছে');
   setA(byId('ordersai'),{status:'working',task:'অর্ডার '+o.id+' যাচাই',ref:o.id,next:'অনুমোদনের সুপারিশ'},'অর্ডার '+o.id+' যাচাই শুরু');return o;}
@@ -168,11 +168,14 @@ let LIVE=null;
 const NA='সংযুক্ত নয়';
 function nv(x){return x==null?'—':NUM(x)}
 function statsHtml(){const L=LIVE||{};return [[nv(L.visitors_now),'অনলাইন ভিজিটর · Visitors'],[nv(L.orders_today),'আজকের অর্ডার · Orders'],[nv(L.packed_today),'প্যাক/শিপমেন্ট · Packed'],[nv(L.delivered_today),'ডেলিভার্ড · Delivered'],[nv(L.chat_waiting),'উত্তরের অপেক্ষায় চ্যাট · Chats waiting'],[L.sales_today==null?'—':'৳'+NUM(L.sales_today),'আজকের বিক্রি · Sales']].map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join('')}
+function applyStaff(L){(L.staff||[]).forEach(s=>{const a=AG.find(x=>x.id===s.key);if(!a)return;a.real=true;a.realName=s.name;
+  a.status=s.state==='working'?'working':'waiting';a.task=s.state==='offline'?'অফলাইন · Offline (সিস্টেমে নেই)':(s.task||(s.state==='working'?'কাজ করছেন':'অনলাইন · কাজের অপেক্ষায়'));a.ref=s.ref||'—';a.next=s.state==='working'?'চলমান':'নতুন কাজের অপেক্ষা';a.src='ডিউটিফ্রি সিস্টেম লগ';a.upd=(s.last||Math.floor(Date.now()/1000))*1000;a.offline=s.state==='offline';});
+  const ev=L.events||[];if(ev.length){FEED.length=0;ev.forEach(e=>FEED.push({t:new Date(e.t*1000),who:e.who,text:e.text}));}}
 function pipeHtml(){const L=LIVE;if(!L)return 'লোড হচ্ছে…';const g=L.stage||{};const rows=[['নিউ · New',g.new],['পেন্ডিং · Pending',g.pending],['অ্যাপ্রুভড · Approved (AI '+NUM(L.approved_ai||0)+' / MANUAL '+NUM(L.approved_manual||0)+')',g.approved],['প্যাকেজিং · Packaging',g.packaging],['শিপমেন্ট · Shipment',g.shipment],['লেট ডেলিভারি · Late',g.late]];
   let h=rows.map(([l,n])=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${l}</span><b>${nv(n)}</b></div>`).join('');
   if(L.recent&&L.recent.length)h+='<div style="margin-top:6px;color:var(--mut);font-weight:700">সর্বশেষ অর্ডার</div>'+L.recent.map(r=>`<div style="display:flex;justify-content:space-between;padding:1px 0"><span>#${r.id} · ${r.status}${r.src?' · '+r.src:''}</span><b>৳${NUM(r.total)}</b></div>`).join('');
   return h}
-async function poll(){try{const r=await fetch('/admin/live-office/data',{headers:{'Accept':'application/json'},credentials:'same-origin'});if(!r.ok)throw 0;LIVE=await r.json();document.getElementById('pipe').innerHTML=pipeHtml();document.getElementById('lostat').textContent='রিয়েল ডেটা · '+TFMT.format(new Date())+' (প্রতি ১০ সেকেন্ডে)'}catch(e){document.getElementById('lostat').textContent='রিয়েল ডেটা পড়া যায়নি — আবার চেষ্টা হবে'}}
+async function poll(){try{const r=await fetch('/admin/live-office/data',{headers:{'Accept':'application/json'},credentials:'same-origin'});if(!r.ok)throw 0;LIVE=await r.json();window.LOLIVE=1;applyStaff(LIVE);document.getElementById('pipe').innerHTML=pipeHtml();document.getElementById('lostat').textContent='রিয়েল ডেটা · '+TFMT.format(new Date())+' (প্রতি ১০ সেকেন্ডে)'}catch(e){document.getElementById('lostat').textContent='রিয়েল ডেটা পড়া যায়নি — আবার চেষ্টা হবে'}}
 poll();setInterval(poll,10000);
 let lastHud=0;
 function hudUpdate(now){if(now-lastHud<250)return;lastHud=now;
@@ -185,7 +188,7 @@ function hudUpdate(now){if(now-lastHud<250)return;lastHud=now;
 function side(){const el=document.getElementById('side');let h='';
   if(sel.t==='agent'){const a=byId(sel.id);const c=a.status==='working'?['কাজ চলছে','#E3F5EA','#0A6B37']:['অপেক্ষায়','#FFF4D6','#7A5200'];
     h=`<div style="font-size:12px;color:var(--mut)">${a.role} · ${a.zone}</div><h2>${a.name} <span class="chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span></h2>
-    <dl><dt>বর্তমান কাজ</dt><dd>${a.task}</dd><dt>রেফারেন্স</dt><dd>${a.ref}</dd><dt>শেষ আপডেট</dt><dd>${TFMT.format(new Date(a.upd))}</dd><dt>পরবর্তী ধাপ</dt><dd>${a.next}</dd><dt>ডেটার উৎস</dt><dd>${a.src} (নমুনা)</dd></dl>
+    <dl><dt>বর্তমান কাজ</dt><dd>${a.task}</dd><dt>রেফারেন্স</dt><dd>${a.ref}</dd><dt>শেষ আপডেট</dt><dd>${TFMT.format(new Date(a.upd))}</dd><dt>পরবর্তী ধাপ</dt><dd>${a.next}</dd><dt>ডেটার উৎস</dt><dd>${a.src}${a.real?' (রিয়েল)':' (নমুনা)'}</dd></dl>
     <div style="font-size:12px;color:var(--mut);margin:12px 0 4px">সাম্প্রতিক ঘটনা</div>${a.hist.map(e=>`<div style="font-size:12px;margin:3px 0"><span style="color:var(--mut)">${TFMT.format(e.t)}</span> ${e.text}</div>`).join('')||'<div style="font-size:12px;color:var(--mut)">এখনও কিছু নেই</div>'}`;}
   else if(sel.t==='step'){const i=STEPS.findIndex(s=>s.id===sel.id),s=STEPS[i];const mx=Math.max(...s.src.map(x=>x[1]),1);
     h=`<div style="font-size:12px;color:var(--mut)">Storefront ধাপ</div><h2>${s.label}</h2><div class="stat"><div><b>${NUM(stepCount(i))}</b><small>সক্রিয় ভিজিটর</small></div><div><b style="font-size:16px">${s.label}</b><small>বর্তমান ধাপ</small></div></div>
@@ -235,7 +238,7 @@ add(scene,BX(16.6,.12,.24),M(0xe8590c,.5),8,.06,-.11,false);
 // brand sign + storefront screen
 const signTex=ctex(1024,200,(c,w,h)=>{c.fillStyle='#E8590C';rr(c,10,40,120,120,26);c.fill();c.fillStyle='#fff';c.font='700 56px "Hind Siliguri",sans-serif';c.fillText('DF',32,120);c.fillStyle='#14283C';c.font='700 76px "Hind Siliguri",sans-serif';c.fillText('DutyFreeBD',160,125);c.fillStyle='#5B6E82';c.font='500 34px "Hind Siliguri",sans-serif';c.fillText('Mother Commerce HQ',164,170);});
 (function(){const lm=new THREE.MeshBasicMaterial({map:signTex,transparent:true});const m=new THREE.Mesh(new THREE.PlaneGeometry(4.2,.82),lm);m.position.set(2.6,2.6,.02);scene.add(m);
-  new THREE.TextureLoader().load('/dutyfree-bd-logo-v3.png',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=8;lm.map=t;lm.needsUpdate=true;m.geometry=new THREE.PlaneGeometry(3.9,3.9*469/2047);m.position.set(2.6,2.62,.02)});})();
+  new THREE.TextureLoader().load('/dutyfree-bd-logo-v3.png',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=8;lm.map=t;lm.needsUpdate=true;m.geometry=new THREE.PlaneGeometry(2.5,2.5*469/2047);m.position.set(2.1,2.55,.02)});})();
 const SCRW=1024,SCRH=300;const scrCanvas=document.createElement('canvas');scrCanvas.width=SCRW;scrCanvas.height=SCRH;const scrCtx=scrCanvas.getContext('2d');
 const scrTex=new THREE.CanvasTexture(scrCanvas);scrTex.encoding=THREE.sRGBEncoding;scrTex.anisotropy=8;let scrBtns=[];
 const scrFrame=add(scene,BX(9.5,2.9,.12),M(0x0e1b2f,.4,.3),9,2.0,.06);
