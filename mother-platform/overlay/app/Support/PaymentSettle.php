@@ -23,6 +23,8 @@ class PaymentSettle {
     foreach ($ids as $id) if (self::apply((int)$id, 'Payment check (automatic)')) $n++;
     // Self-heal: an order whose total changed after the payment was verified can keep an old 'Partially Paid' label although paid >= total. Re-derive it from the ledger (logged once, only when it changes).
     try { foreach (DB::table('orders')->where('payment_status', 'Partially Paid')->where('total', '>', 0)->whereRaw('paid_total > total - 1')->orderBy('id')->limit(100)->pluck('id') as $id) self::apply((int)$id, 'Payment status re-check (order total changed)'); } catch (\Throwable $e) { report($e); }
+    // Same self-heal the other way: staff changed the products/total AFTER the payment was verified, so the order still says 'Paid' although the ledger no longer covers the total (order 109275: paid 9,507 of 10,258). Re-derive it so the list, the invoice and the courier all show the real due.
+    try { foreach (DB::table('orders')->where('payment_status', 'Paid')->where('paid_total', '>', 0)->whereRaw('paid_total < total - 1')->whereIn('status', ['New', 'Pending', 'WFP', 'Assign', 'AI Order', 'Scheduled', 'Approved', 'Packaging'])->orderBy('id')->limit(100)->pluck('id') as $id) self::apply((int)$id, 'Payment status re-check (order total changed)'); } catch (\Throwable $e) { report($e); }
     return $n;
   }
 
