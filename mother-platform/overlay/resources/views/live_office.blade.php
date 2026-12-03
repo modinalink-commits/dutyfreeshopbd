@@ -61,7 +61,7 @@ button:hover{filter:brightness(.97)}
 <body>
 <div id="stage"></div><div id="labels"></div>
 <div id="top" class="hud">
-  <div class="glass brand"><i>DF</i><span>DutyFreeBD অফিস লাইভ</span><span class="pill live">● লাইভ</span><span class="pill admin">শুধু অ্যাডমিন</span><span class="pill samp" title="মানুষ/রোবটের চলাফেরা ডেমো অ্যানিমেশন; বাঁ পাশের সংখ্যাগুলো রিয়েল">অ্যানিমেশন নমুনা · সংখ্যা রিয়েল</span><a href="/admin/live-dashboard" style="font-size:12px;margin-left:8px;color:var(--mut)">← Live Dashboard</a></div>
+  <div class="glass brand"><img src="/dutyfree-bd-logo-v3.png" alt="DutyFreeBD" style="height:26px;width:auto;display:block"><span>DutyFreeBD অফিস লাইভ</span><span class="pill live">● লাইভ</span><span class="pill admin">শুধু অ্যাডমিন</span><span class="pill samp" title="মানুষ/রোবটের চলাফেরা ডেমো অ্যানিমেশন; বাঁ পাশের সংখ্যাগুলো রিয়েল">অ্যানিমেশন নমুনা · সংখ্যা রিয়েল</span><a href="/admin/live-dashboard" style="font-size:12px;margin-left:8px;color:var(--mut)">← Live Dashboard</a></div>
   <div class="glass btns">
     <span id="clock" style="align-self:center;padding:0 8px;font-size:13px;color:var(--mut)"></span>
     <button class="pri" id="d1">ডেমো ১ · AI থেকে Sales Agent</button>
@@ -82,7 +82,7 @@ button:hover{filter:brightness(.97)}
 const NUM=n=>new Intl.NumberFormat('bn-BD').format(n);
 const TFMT=new Intl.DateTimeFormat('bn-BD',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const SC={night:false};
-const MX=16,MY=12;
+const MX=16,MY=14;
 const COLX=[5,7.1,9.2,11.3,13.4];
 const STEPS=[{id:'browse',label:'Browse',base:42,src:[['Facebook',18],['Instagram',9],['সরাসরি',8],['গুগল',7]],cities:['ঢাকা','চট্টগ্রাম','সিলেট','খুলনা']},
  {id:'product',label:'Product View',base:27,src:[['Facebook',12],['Instagram',6],['সরাসরি',5],['গুগল',4]],cities:['ঢাকা','চট্টগ্রাম','রাজশাহী']},
@@ -92,7 +92,8 @@ const STEPS=[{id:'browse',label:'Browse',base:42,src:[['Facebook',18],['Instagra
 const ZONES=[
  {n:'Sales & Support',c:'#4C8DFF',x:1.2,y:2.8,w:5.6,h:3.2},{n:'AI Operations',c:'#8B5CF6',x:7.2,y:2.8,w:8.2,h:3.2},
  {n:'Packing & Courier',c:'#12A150',x:1.2,y:7.2,w:5.6,h:3.4},{n:'Purchase',c:'#F59E0B',x:7.2,y:7.2,w:2.6,h:3.4},
- {n:'Research',c:'#0EA5B7',x:10.1,y:7.2,w:2.6,h:3.4},{n:'Recharge',c:'#E8590C',x:13,y:7.2,w:2.4,h:3.4}];
+ {n:'Research',c:'#0EA5B7',x:10.1,y:7.2,w:2.6,h:3.4},{n:'Recharge',c:'#E8590C',x:13,y:7.2,w:2.4,h:3.4},
+ {n:'Management',c:'#14283C',x:1.2,y:11.0,w:14.2,h:2.7}];
 const SK=['#F2C9A5','#E3B089','#C98F66','#F6D3B4'],HR=['#2B2118','#6B3F1E','#1F1A17','#A05A2C'];
 function mk(id,name,role,zone,kind,dx,dy,col,src,task,ref,next,st){return {id,name,role,zone,kind,dx,dy,x:dx+1,y:dy-.45,hx:dx+1,hy:dy-.45,col,src,task,ref,next,status:st||'working',upd:Date.now(),hist:[],carry:null,idx:0}}
 let AG=[
@@ -103,6 +104,8 @@ let AG=[
  mk('followai','ফলো-আপ AI','ফলো-আপ','AI Operations','AI',13,3.6,'#8B5CF6','AI সার্ভিস লগ','পরবর্তী ফলো-আপের অপেক্ষা','—','নির্ধারিত সময়ে বার্তা','waiting'),
  mk('mehedi','মেহেদী','Packing Desk','Packing & Courier','মানব',2,8,'#12A150','Packaging Scan','প্যাকিং: অর্ডারের অপেক্ষা','—','লেবেল লাগিয়ে স্ক্যানে দিন','waiting'),
  mk('islam','ইসলাম','Courier Handover','Packing & Courier','মানব',4.4,8,'#12A150','Packaging Scan ও কুরিয়ার','হস্তান্তরের অপেক্ষা','—','পার্সেল স্ক্যান করে বুঝে নিন','waiting'),
+ mk('ceo','মোহাম্মদ ফারুক','CEO / Founder','Management','মানব',5.6,11.8,'#14283C','Dashboard · Reports','অর্ডার, বিজ্ঞাপন ও বিক্রির রিভিউ','—','সিদ্ধান্ত ও অনুমোদন'),
+ mk('admin','অ্যাডমিন','Admin','Management','মানব',9.4,11.8,'#E8590C','Admin Panel','অর্ডার অনুমোদন ও স্টাফ সমন্বয়','—','পেন্ডিং অনুমোদন দেখুন'),
  mk('mamun','মামুন','Purchase Manager','Purchase','মানব',7.7,8,'#F59E0B','Purchase মডিউল','সরবরাহকারীর দর যাচাই','PO-S-77','ক্রয়ের আদেশ চূড়ান্ত'),
  mk('research','গবেষক','Research','Research','মানব',10.6,8,'#0EA5B7','Research টাস্ক','নতুন পণ্যের বাজারদর তুলনা','RS-S-12','সংক্ষিপ্ত তালিকা পাঠান'),
  mk('recharge','রিচার্জ অপারেটর','Recharge','Recharge','মানব',13.1,8,'#E8590C','Recharge অনুরোধ','রিচার্জ অনুরোধ যাচাই','R-S-12','মালিকের অনুমোদনের জন্য পাঠান')];
@@ -214,9 +217,9 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),M(0xc4d3e8,1));grou
 const floorTex=ctex(1600,1200,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#f1f0ec');g.addColorStop(1,'#e4e6ea');c.fillStyle=g;c.fillRect(0,0,w,h);
   for(let i=0;i<9000;i++){c.fillStyle='rgba(120,130,150,'+(Math.random()*.05)+')';c.fillRect(Math.random()*w,Math.random()*h,2,2);}
   c.strokeStyle='rgba(120,135,160,.28)';c.lineWidth=2;for(let x=0;x<=16;x++){c.beginPath();c.moveTo(x*100,0);c.lineTo(x*100,h);c.stroke();}for(let y=0;y<=12;y++){c.beginPath();c.moveTo(0,y*100);c.lineTo(w,y*100);c.stroke();}});
-const slab=add(scene,BX(16.6,.4,12.6),[M(0xdde5f0),M(0xdde5f0),M(0xffffff,.28,.05,{map:floorTex}),M(0xb9c6d8),M(0xcfd9e8),M(0xcfd9e8)],8,-.2,6,false);slab.receiveShadow=true;
+const slab=add(scene,BX(16.6,.4,14.6),[M(0xdde5f0),M(0xdde5f0),M(0xffffff,.28,.05,{map:floorTex}),M(0xb9c6d8),M(0xcfd9e8),M(0xcfd9e8)],8,-.2,7,false);slab.receiveShadow=true;
 // zone rugs
-ZONES.forEach(z=>{const tx=ctex(512,Math.round(512*z.h/z.w),(c,w,h)=>{c.fillStyle=z.c+'38';rr(c,6,6,w-12,h-12,26);c.fill();c.strokeStyle=z.c+'aa';c.lineWidth=6;c.stroke();c.fillStyle=z.c;c.font='700 34px "Hind Siliguri",sans-serif';c.fillText(z.n,26,h-26);});
+ZONES.forEach(z=>{const tx=ctex(512,Math.round(512*z.h/z.w),(c,w,h)=>{c.fillStyle=z.c+'38';rr(c,6,6,w-12,h-12,26);c.fill();c.strokeStyle=z.c+'aa';c.lineWidth=6;c.stroke();c.fillStyle=z.c;c.font='700 '+Math.round(34*Math.min(1,6/z.w)*(z.w>10?0.42:1)*(z.w>10?2.4:1)/1)+'px "Hind Siliguri",sans-serif';c.fillText(z.n,26,h-26);});
   const m=new THREE.Mesh(new THREE.PlaneGeometry(z.w,z.h),new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.9,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(z.x+z.w/2,.012,z.y+z.h/2);m.receiveShadow=true;scene.add(m);});
 (function(){const tx=ctex(1024,100,(c,w,h)=>{c.fillStyle='rgba(232,89,12,.16)';rr(c,2,2,w-4,h-4,20);c.fill();c.fillStyle='#B8470B';c.font='700 34px "Hind Siliguri",sans-serif';c.fillText('গ্রাহক লবি',24,64);});
   const m=new THREE.Mesh(new THREE.PlaneGeometry(15.6,1.3),new THREE.MeshStandardMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(8.2,.014,1.75);scene.add(m);
@@ -226,12 +229,13 @@ ZONES.forEach(z=>{const tx=ctex(512,Math.round(512*z.h/z.w),(c,w,h)=>{c.fillStyl
 const wallM=M(0xfafcff,.8);
 add(scene,BX(16.6,3.6,.22),[wallM,wallM,wallM,wallM,wallM,wallM],8,1.8,-.11);
 add(scene,BX(16.6,.12,.24),M(0xe8590c,.5),8,.06,-.11,false);
-(function leftWall(){add(scene,BX(.22,1.0,12.6),wallM,-.11,.5,6);add(scene,BX(.24,.12,12.6),M(0xe8590c,.5),-.11,.06,6,false);add(scene,BX(.26,.12,12.6),wallM,-.11,3.54,6);
-  const gl=M(0xbfe0ff,.05,.2,{transparent:true,opacity:.22});add(scene,BX(.05,2.5,12.6),gl,-.03,2.25,6,false);
+(function leftWall(){add(scene,BX(.22,1.0,14.6),wallM,-.11,.5,7);add(scene,BX(.24,.12,14.6),M(0xe8590c,.5),-.11,.06,7,false);add(scene,BX(.26,.12,14.6),wallM,-.11,3.54,7);
+  const gl=M(0xbfe0ff,.05,.2,{transparent:true,opacity:.22});add(scene,BX(.05,2.5,14.6),gl,-.03,2.25,7,false);
   for(let i=0;i<=4;i++)add(scene,BX(.14,2.5,.08),M(0xe9eef6,.5),-.08,2.25,i*3.1-.1);})();
 // brand sign + storefront screen
 const signTex=ctex(1024,200,(c,w,h)=>{c.fillStyle='#E8590C';rr(c,10,40,120,120,26);c.fill();c.fillStyle='#fff';c.font='700 56px "Hind Siliguri",sans-serif';c.fillText('DF',32,120);c.fillStyle='#14283C';c.font='700 76px "Hind Siliguri",sans-serif';c.fillText('DutyFreeBD',160,125);c.fillStyle='#5B6E82';c.font='500 34px "Hind Siliguri",sans-serif';c.fillText('Mother Commerce HQ',164,170);});
-(function(){const m=new THREE.Mesh(new THREE.PlaneGeometry(4.2,.82),new THREE.MeshBasicMaterial({map:signTex,transparent:true}));m.position.set(2.6,2.6,.02);scene.add(m);})();
+(function(){const lm=new THREE.MeshBasicMaterial({map:signTex,transparent:true});const m=new THREE.Mesh(new THREE.PlaneGeometry(4.2,.82),lm);m.position.set(2.6,2.6,.02);scene.add(m);
+  new THREE.TextureLoader().load('/dutyfree-bd-logo-v3.png',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=8;lm.map=t;lm.needsUpdate=true;m.geometry=new THREE.PlaneGeometry(3.9,3.9*469/2047);m.position.set(2.6,2.62,.02)});})();
 const SCRW=1024,SCRH=300;const scrCanvas=document.createElement('canvas');scrCanvas.width=SCRW;scrCanvas.height=SCRH;const scrCtx=scrCanvas.getContext('2d');
 const scrTex=new THREE.CanvasTexture(scrCanvas);scrTex.encoding=THREE.sRGBEncoding;scrTex.anisotropy=8;let scrBtns=[];
 const scrFrame=add(scene,BX(9.5,2.9,.12),M(0x0e1b2f,.4,.3),9,2.0,.06);
@@ -316,7 +320,7 @@ let focus3=null;
 const DEF={t:new THREE.Vector3(8,0,6),p:new THREE.Vector3(26,19,27)};
 function goto(t,p){focus3={t:new THREE.Vector3(...t),p:new THREE.Vector3(...p)};}
 controls.addEventListener('start',()=>{focus3=null;});
-function fit(){const asp=innerWidth/innerHeight;const k=asp<1.3?1.45:1.12;goto([8,0,5.5],[8+13.5*k,10.2*k,5.5+14.2*k]);}
+function fit(){const asp=innerWidth/innerHeight;const k=asp<1.3?1.45:1.12;goto([8,0,6.4],[8+15*k,11.4*k,6.4+16*k]);}
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
 // ---------- sync + render
 const tmp=new THREE.Vector3();
