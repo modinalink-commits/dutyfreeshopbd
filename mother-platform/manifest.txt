@@ -2045,3 +2045,5 @@ database/migrations/2026_11_30_140000_wa_confirm_approve_backfill3.php
 database/migrations/2026_11_30_110000_wa_confirm_approve_backfill.php
 app/Http/Middleware/AnonHomeCacheable.php
 app/Support/StockGuardWatch.php
+app/Http/Controllers/LiveOfficeController.php
+resources/views/live_office.blade.php
