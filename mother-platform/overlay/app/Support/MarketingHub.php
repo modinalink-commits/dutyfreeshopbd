@@ -24,7 +24,7 @@ class MarketingHub {
     try { self::publishDue(); } catch (\Throwable $e) {}
     if (Cache::add('mkt.insights', 1, 7200)) { try { self::syncInsights(DB::table('ad_insights_daily')->exists() ? 3 : 30); } catch (\Throwable $e) {} }
     if (Cache::add('mkt.reach', 1, 10800)) { try { self::syncReach(); } catch (\Throwable $e) {} }
-    if ($n->hour >= 9 && !DB::table('marketing_reports')->where('kind', 'ad_review')->where('for_date', $n->toDateString())->exists() && Cache::add('mkt.review', 1, 900)) { try { self::adReview(); } catch (\Throwable $e) {} }
+    if ($n->hour >= 9 && !DB::table('marketing_reports')->where('kind', 'ad_review')->where('for_date', $n->toDateString())->where('status', 'ok')->exists() && Cache::add('mkt.review', 1, 900)) { try { self::adReview(); } catch (\Throwable $e) {} }
     if ($n->dayOfWeekIso === 1 && $n->hour >= 10 && !DB::table('marketing_creatives')->where('made_by', 'AI')->where('created_at', '>=', $n->copy()->startOfDay()->utc())->exists() && Cache::add('mkt.creative', 1, 900)) { try { self::draftCreatives(); } catch (\Throwable $e) {} }
   }
 
@@ -115,16 +115,16 @@ class MarketingHub {
     $key = Sms::secret('ai_key'); if (!$key) return null;
     try {
       $res = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->timeout(90)->post('https://api.anthropic.com/v1/messages', ['model' => AiBrief::model(), 'max_tokens' => $max, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $user]]]);
-      if (!$res->ok()) return null;
+      if (!$res->ok()) { Cache::put('mkt.ai.err', 'HTTP ' . $res->status() . ' ' . mb_substr((string)($res->json('error.message') ?? ''), 0, 200), 3600); return null; }
       return trim(collect($res->json('content') ?? [])->where('type', 'text')->pluck('text')->implode("\n")) ?: null;
-    } catch (\Throwable $e) { return null; }
+    } catch (\Throwable $e) { Cache::put('mkt.ai.err', mb_substr($e->getMessage(), 0, 200), 3600); return null; }
   }
   /** Daily review of the last 7 days of ads. Recommendations only: no budget, status or ad is changed. */
   public static function adReview(): ?int {
     $S = self::summary(7); if (empty($S['rows'])) return null;
     $sys = "তুমি DutyFreeBD-এর মার্কেটিং বিশ্লেষক। শুধু FACTS-এর সংখ্যা ব্যবহার করো, কোনো সংখ্যা বানাবে না। সহজ বাংলায়, প্লেইন টেক্সটে লেখো। ROAS মানে Meta-র রিপোর্ট করা ক্রয়-মূল্য ÷ খরচ (ডেলিভারি/রিটার্ন ধরা নেই—এটা উল্লেখ করো)। কাঠামো: (১) এক লাইন সারসংক্ষেপ (২) সেরা ৩টি বিজ্ঞাপন (৩) দুর্বল বিজ্ঞাপন ও কী করা যায়—শুধু পরামর্শ, বাজেট বা বিজ্ঞাপনে নিজে কিছু বদলানোর কথা বলবে না (৪) পরীক্ষা করার একটি আইডিয়া। কম ডেটায় (কম খরচ/কম ক্রয়) সিদ্ধান্ত না নিতে বলো।";
     $body = self::claude($sys, "FACTS:\n" . json_encode($S, JSON_UNESCAPED_UNICODE), 2000);
-    $id = DB::table('marketing_reports')->insertGetId(['kind' => 'ad_review', 'for_date' => now('Asia/Dhaka')->toDateString(), 'body' => $body ?: 'AI রিপোর্ট তৈরি হয়নি (Claude API কী নেই বা সাড়া দেয়নি)।', 'facts' => json_encode($S, JSON_UNESCAPED_UNICODE), 'status' => $body ? 'ok' : 'failed', 'model' => AiBrief::model(), 'created_at' => now(), 'updated_at' => now()]);
+    $id = DB::table('marketing_reports')->insertGetId(['kind' => 'ad_review', 'for_date' => now('Asia/Dhaka')->toDateString(), 'body' => $body ?: 'AI রিপোর্ট তৈরি হয়নি: ' . (Cache::get('mkt.ai.err') ?: 'Claude API কী নেই'), 'facts' => json_encode($S, JSON_UNESCAPED_UNICODE), 'status' => $body ? 'ok' : 'failed', 'model' => AiBrief::model(), 'created_at' => now(), 'updated_at' => now()]);
     return $id;
   }
   /** Weekly creative DRAFTS for the best-selling in-stock products. Status "draft": an admin must approve; nothing is posted. */
