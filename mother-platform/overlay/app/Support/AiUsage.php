@@ -46,7 +46,7 @@ class AiUsage {
       $rows[] = ['agent' => $r->agent, 'calls' => (int)$r->calls, 'in' => (int)$r->i, 'out' => (int)$r->o, 'failed' => (int)$r->failed, 'usd' => $usd === null ? null : round($usd, 4), 'bdt' => ($usd !== null && $rate > 0) ? round($usd * $rate) : null];
     }
     $priced = ($pin > 0 || $pout > 0);
-    return ['rows' => $rows, 'priced' => $priced, 'rate' => $rate > 0, 'usd_total' => $priced ? round(array_sum(array_map(fn($r) => (float)$r['usd'], $rows)), 4) : null,
+    return ['rows' => $rows, 'price' => ['in' => $pin, 'out' => $pout, 'rate' => $rate], 'priced' => $priced, 'rate' => $rate > 0, 'usd_total' => $priced ? round(array_sum(array_map(fn($r) => (float)$r['usd'], $rows)), 4) : null,
       'bdt_total' => ($priced && $rate > 0) ? round(array_sum(array_map(fn($r) => (float)$r['bdt'], $rows))) : null, 'calls' => array_sum(array_column($rows, 'calls')), 'tokens' => array_sum(array_column($rows, 'in')) + array_sum(array_column($rows, 'out'))];
   }
 }

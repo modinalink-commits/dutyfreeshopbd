@@ -125,7 +125,7 @@ class OfficeDepts {
       'flow' => ['নথি যোগ (ট্রেড লাইসেন্স, TIN, VAT, DBID, ব্যাংক...)', 'মেয়াদ তারিখ থেকে স্বয়ংক্রিয় সতর্কতা', 'নবায়নের পর তারিখ হালনাগাদ'],
       'does' => ['প্রতিষ্ঠানের কাগজপত্রের মেয়াদ ট্র্যাক করে', '৬০ দিন আগে থেকে সতর্ক করে'],
       'analysis' => ['কোন নথির মেয়াদ কবে শেষ', 'নবায়ন বাকি তালিকা'],
-      'setup' => [$step('নথি টেবিল তৈরি', self::t('compliance_documents')), $step('প্রথম নথি যোগ করা হয়েছে', (bool)($cd && $cd->count())), $step('মেয়াদ সতর্কতা অ্যাডমিন অ্যালার্টে', false)],
+      'setup' => [$step('নথি টেবিল তৈরি', self::t('compliance_documents')), $step('প্রথম নথি যোগ করা হয়েছে', (bool)($cd && $cd->count())), $step('মেয়াদ সতর্কতা অ্যাডমিন অ্যালার্টে', true)],
       'docs' => $cd ? $cd->map(fn($r) => ['id' => (int)$r->id, 'name' => $r->name, 'kind' => $r->kind, 'number' => $r->number, 'expires' => $r->expires_on])->all() : [],
       'links' => []];
 

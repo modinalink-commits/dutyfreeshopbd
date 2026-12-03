@@ -127,6 +127,14 @@ class LiveOfficeController extends Controller
     return response()->json(['ok' => true]);
   }
 
+  /** AI price settings (per 1M tokens, USD) and USD→BDT rate. Admin only; audited. Values are the owner's, never guessed. */
+  public function aiPrice(Request $r) {
+    $this->guard(); $d = $r->validate(['in' => 'required|numeric|min:0|max:100000', 'out' => 'required|numeric|min:0|max:100000', 'rate' => 'required|numeric|min:0|max:10000']);
+    \App\Support\Procure::put('ai_price_in_usd', (string)$d['in']); \App\Support\Procure::put('ai_price_out_usd', (string)$d['out']); \App\Support\Procure::put('usd_bdt', (string)$d['rate']);
+    $this->audit('ai.price', 'in=' . $d['in'] . ' out=' . $d['out'] . ' rate=' . $d['rate']); Cache::forget('lo.depts.v1'); Cache::forget('lo.data.v3');
+    return response()->json(['ok' => true]);
+  }
+
   private function audit(string $action, string $subject): void {
     try { DB::table('audit_logs')->insert(['user_id' => auth()->id(), 'user_name' => auth()->user()->name ?? null, 'action' => 'liveoffice.' . $action, 'subject' => mb_substr($subject, 0, 200), 'ip' => request()->ip(), 'created_at' => now(), 'updated_at' => now()]); } catch (\Throwable $e) {}
   }
