@@ -63,6 +63,21 @@ class PaymentSettle {
     if ($paid <= 0 && ($o->pay_status ?? null) === 'Verified') { $m = strtolower((string)($o->payment_method ?? '')); if (!str_contains($m, 'cash') && !str_contains($m, 'cod')) $paid = (float)(($o->pay_amount ?? 0) ?: $total); }
     return max(round($total - $paid, 2), 0.0);
   }
+  /** Owner 3 Dec 2026: customer messages must show what is still to be collected. Paid in full -> COD ৳0 (never "due"); part paid -> the remaining COD; unpaid -> COD = total. Same numbers as the courier booking. */
+  public static function codNote(object $o): string {
+    try {
+      $total = (float)$o->total; $cod = self::cod($o); $n = fn($v) => number_format($v, $v == floor($v) ? 0 : 2, '.', ',');
+      if ($total > 0 && $cod <= 0) return 'পরিশোধিত · COD ৳0';
+      if ($cod < $total) return 'আংশিক পরিশোধ · COD ৳' . $n($cod);
+      return 'Cash on Delivery · COD ৳' . $n($cod);
+    } catch (\Throwable $e) { return trim((string)($o->payment_method ?? '')) ?: 'Cash on Delivery'; }
+  }
+  /** Total as shown in a message: "1,250" when nothing is prepaid, "1,250 (পরিশোধিত · COD ৳0)" when paid or part paid. */
+  public static function totalWithCod(object $o): string {
+    $t = number_format((float)$o->total, 0, '.', ',');
+    try { if (self::cod($o) < (float)$o->total) return $t . ' (' . self::codNote($o) . ')'; } catch (\Throwable $e) {}
+    return $t;
+  }
   /** Online (ShurjoPay) and old-style order-level verifications have no ledger row. Make one, once, so Paid is always computed from real records. */
   private static function ledgerFromOrder(object $o): void {
     if ($o->pay_status !== 'Verified') return;
