@@ -50,8 +50,8 @@ class AiChat {
       } catch (\Throwable $e) {}
       $pay = [];
       if (($s['co_cod'] ?? '1') === '1') $pay[] = 'Cash on delivery';
-      try { foreach (DB::table('payment_methods')->where('active', true)->orderBy('position')->get() as $m) $pay[] = $m->title.' ('.$m->kind.')'.($m->account_no ? ' account '.$m->account_no.($m->account_name ? ' / '.$m->account_name : '') : '').($m->instruction ? ' - '.mb_substr(strip_tags($m->instruction), 0, 160) : ''); } catch (\Throwable $e) {}
-      if ($pay) $o[] = 'PAYMENT OPTIONS: '.implode('; ', $pay).'.';
+      try { foreach (DB::table('payment_methods')->where('active', true)->orderBy('position')->get() as $m) $pay[] = $m->title.' ('.$m->kind.')'.($m->account_no ? ' account '.$m->account_no.($m->account_name ? ' / '.$m->account_name : '') : '').($m->instruction ? ' - '.mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags(str_replace(["<br>","<br/>","</p>","\n"], ' | ', (string)$m->instruction)))), 0, 1500) : ''); } catch (\Throwable $e) {}
+      if ($pay) $o[] = 'PAYMENT OPTIONS (when the customer asks for bank / bKash / Nagad details, send the account details COMPLETE and exactly as written here: bank name, branch, account name, account number, routing; never cut, shorten or send half): '.implode('; ', $pay).'.';
       try { foreach (DB::table('discount_rules')->where('enabled', true)->get(['title', 'help', 'config']) as $r) $o[] = 'OFFER: '.$r->title.' - '.mb_substr(strip_tags((string)$r->help), 0, 160).' '.mb_substr((string)$r->config, 0, 200); } catch (\Throwable $e) {}
       try { foreach (DB::table('pages')->where('active', true)->limit(14)->get(['title', 'body']) as $pg) { $t = trim(preg_replace('/\s+/u', ' ', strip_tags((string)$pg->body))); if ($t !== '') $o[] = 'PAGE "'.$pg->title.'": '.mb_substr($t, 0, 700); } } catch (\Throwable $e) {}
       try {
