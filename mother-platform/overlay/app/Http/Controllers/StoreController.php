@@ -167,7 +167,14 @@ class StoreController extends Controller {
   }
   private function q() { return \App\Support\StockGuard::listable(DB::table('products')->where('published',true)); }
   /** Direct product pages (owner 4 Dec 2026): a published product that is out of stock is hidden from lists, but its own URL still opens (Out of stock, ordering off) so Google keeps it indexed and a search click lands on it. Same domain/channel rules as lists, only the stock filter is dropped. */
-  private function qPage() { $qb = DB::table('products')->where('published', true); \App\Support\CleanSite::apply($qb, 'products.'); \App\Support\ChannelScope::apply($qb, 'products.'); return $qb; }
+  private function qPage() {
+    // + owner 4 Dec 2026 ("করো"): a stock-controlled (Cigarette & Vape) product that went Unpublished at zero stock WITHOUT a manual lock also opens from search (Out of Stock, ordering off, still hidden in lists).
+    //   Hand-unpublished products (manual_unpublish_lock) and Single Packet twins stay closed.
+    $ci = \App\Support\StockGuard::controlledIds(); $lock = \App\Support\StockGuard::lockReady(); $twin = \App\Support\SinglePacket::ready();
+    $qb = DB::table('products')->where(function ($w) use ($ci, $lock, $twin) { $w->where('products.published', true);
+      if ($ci && $lock) $w->orWhere(function ($u) use ($ci, $twin) { $u->where('products.published', false)->whereIn('products.category_id', $ci)->where(fn($z) => $z->whereNull('products.stock')->orWhere('products.stock', '<=', 0))
+        ->where(fn($z) => $z->whereNull('products.manual_unpublish_lock')->orWhere('products.manual_unpublish_lock', false))->where('products.name', 'not ilike', 'single %')->where('products.price', '>', 0); if ($twin) $u->whereNull('products.parent_product_id'); });
+    }); \App\Support\CleanSite::apply($qb, 'products.'); \App\Support\ChannelScope::apply($qb, 'products.'); return $qb; }
   private function sorted($q, $sort) {
     return match ($sort) { 'price_asc'=>$q->orderBy('price'), 'price_desc'=>$q->orderByDesc('price'), 'popular'=>$q->orderByDesc('stock'), default=>$q->orderByDesc('id') };
   }
