@@ -2064,3 +2064,5 @@ app/Support/MarketingHub.php
 app/Http/Controllers/MarketingHubController.php
 resources/views/marketing_hub.blade.php
 database/migrations/2026_12_03_180000_marketing_hub.php
+database/migrations/2026_12_04_090000_not_found_ua.php
+database/migrations/2026_12_04_093000_fix_blazer_subcategory.php
