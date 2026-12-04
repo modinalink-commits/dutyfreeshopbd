@@ -46,7 +46,7 @@ class OrderCallController extends Controller
     $IC::put('first_delay', (string)max(2, min(240, (int)$r->input('first_delay', 10)))); $IC::put('retry_gap', (string)max(5, min(720, (int)$r->input('retry_gap', 30))));
     $IC::put('max_attempts', (string)max(1, min(3, (int)$r->input('max_attempts', 2)))); $IC::put('hours_back', (string)max(1, min(72, (int)$r->input('hours_back', 24))));
     $IC::put('transfer_to', mb_substr(preg_replace('/[^\w .@:-]/', '', (string)$r->input('transfer_to', '')), 0, 120));
-    if ($on && !$wasOn) $IC::put('cutoff', now()->toDateTimeString()); // only checkouts started after switching on are ever called
+    if ($on && !$wasOn) $IC::put('cutoff', now()->subHours(max(1, (int)$IC::set('hours_back', '24')))->toDateTimeString()); // owner 4 Dec: on switch-on, checkouts from the last hours_back hours are called too (older are never called)
     Procure::audit('incomplete_call.settings', 'Incomplete order call settings (' . ($wasOn ? 'on' : 'off') . ' -> ' . ($on ? 'on' : 'off') . ')', null, $r->except(['_token']));
     return redirect('/admin/voice/order-calls#incomplete-calls')->with('ok', 'Incomplete order call settings saved');
   }
