@@ -172,13 +172,13 @@ body .sec-lv .lvbody{transition:opacity .3s}body .sec-lv .lvbody.sw{opacity:.35}
 <script>/* Slow, smooth slider motion: the current slide leaves on one side while the next one enters from the other (about 1.6 s, eased). At the end it keeps moving the same way into the first slide instead of rewinding. */
 (function(){var DUR=1600;function ez(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}
 function mkClone(src){var c=src.cloneNode(true);c.setAttribute('data-slc','1');c.setAttribute('aria-hidden','true');c.classList.remove('hxv','pl','ct');[].slice.call(c.querySelectorAll('.vf,video,iframe,.hxp,.hxm,a,button')).forEach(function(x){if(x.tagName==='A'||x.tagName==='BUTTON'){x.setAttribute('tabindex','-1')}else x.remove()});return c}
-window.__slMove=function(t,dir){if(!t||t._an||!t.clientWidth||!t.children.length)return;var real=[].slice.call(t.children).filter(function(k){return !k.hasAttribute('data-slc')}),n=real.length;if(n<2)return;
+window.__slMove=function(t,dir){if(!t||t._an||!t.clientWidth||!t.children.length)return;if(t._ic){var ic=t._ic;t._ic=null;if(ic.parentNode===t){if(ic===t.firstElementChild){var cw=ic.offsetWidth+(parseFloat(getComputedStyle(t).columnGap)||0);ic.remove();t.scrollLeft=Math.max(0,t.scrollLeft-cw)}else{ic.remove()}}}var real=[].slice.call(t.children).filter(function(k){return !k.hasAttribute('data-slc')}),n=real.length;if(n<2)return;
 var gap=parseFloat(getComputedStyle(t).columnGap)||0,c=real[0].offsetWidth+gap,a=Math.round(t.scrollLeft/c),rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,clone=null,from,to,fin;
 if(!t._ab){t._ab=1;['touchstart','wheel','pointerdown'].forEach(function(ev){t.addEventListener(ev,function(){t._stop=1},{passive:true})})}
 t.style.scrollSnapType='none';
 if(dir>0){if(a>=n-1){clone=mkClone(real[0]);t.appendChild(clone)}from=a*c;to=(a+1)*c;t.scrollLeft=from;fin=function(){if(clone){clone.remove();t.scrollLeft=0}else t.scrollLeft=to}}
 else{if(a<=0){clone=mkClone(real[n-1]);t.insertBefore(clone,t.firstChild);from=c;to=0;t.scrollLeft=from;fin=function(){clone.remove();t.scrollLeft=(n-1)*c}}else{from=a*c;to=(a-1)*c;t.scrollLeft=from;fin=function(){t.scrollLeft=to}}}
-function done(){t._an=0;t._stop=0;fin();t.style.scrollSnapType='';try{t.dispatchEvent(new Event('scroll'))}catch(e){}}
+function done(){var ib=t._stop;t._an=0;t._stop=0;if(ib){/* the visitor touched or scrolled during the slide: leave the slider where their finger is, never jump to the end position */t._ic=clone;t.style.scrollSnapType='';return}fin();t.style.scrollSnapType='';try{t.dispatchEvent(new Event('scroll'))}catch(e){}}
 if(rm){done();return}
 t._an=1;t._stop=0;var t0=null;function step(ts){if(t0===null)t0=ts;var x=Math.min(1,(ts-t0)/DUR);t.scrollLeft=from+(to-from)*ez(x);if(t._stop){done();return}if(x<1)requestAnimationFrame(step);else done()}requestAnimationFrame(step)};
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.sl-a');if(!b)return;var t=b.parentNode.querySelector('.sl-t');if(t)window.__slMove(t,b.classList.contains('nx')?1:-1)})})();</script>
