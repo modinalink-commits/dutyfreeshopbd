@@ -12,6 +12,10 @@ class AiAgent {
     $cart = !empty($st['cart']) ? 'CURRENT CART (ids and quantities, verified by the server): '.json_encode($st['cart']) : 'CART: empty';
     $vo = !empty($st['voice_in']) ? "\nVOICE: the customer's last message was spoken and transcribed by speech recognition, so it may contain mistakes (names, numbers, addresses, quantities, product names). Keep the reply short (1-3 simple sentences, easy to listen to). Before using a spoken phone number, address, quantity or product choice, read it back and ask the customer to confirm. Never ask the customer to say a password, OTP, card or bank detail aloud. Everything else (confirmation before any order, no invented prices/stock, hand-off to staff) works exactly as in typed chat." : '';
     $cp = !empty($st['chat_phone']) ? "\nThe customer opened this chat with the mobile number {$st['chat_phone']} (typed by the customer, not verified). Offer it as the order phone and ask them to confirm instead of asking again; never use it for order_status." : '';
+    if (!empty($st['coll'])) { $c = $st['coll']; $l = [];
+      if (!empty($c['phone'])) $l[] = 'mobile '.$c['phone']; if (!empty($c['address'])) $l[] = 'full address "'.$c['address'].'"'; if (!empty($c['name'])) $l[] = 'name "'.$c['name'].'" (use only if it is a person name)'; if (!empty($c['product'])) $l[] = 'last product shown '.$c['product'];
+      if ($l) $cp .= "\nALREADY GIVEN IN THIS CHAT (the server read the WHOLE conversation, not only the recent messages; the customer typed these himself): ".implode('; ', $l).". NEVER ask for any of these again, and never say you did not receive them. Use them now: cart_add the last product shown (its id is the number at the end of its link), then ask ONLY for what is missing (for example the real person name if the 'name' above is missing or looks like a house / shop / building name, and the delivery area), then prepare_order and show the summary. If the customer is irritated or refuses to type again, call handoff_to_human with all these details instead of asking once more.";
+    }
     // Owner 30 Nov 2026: a returning customer is first TOLD his last delivery address and asked whether to send there again; nothing is submitted before he has seen the full summary and clearly agreed.
     $sv = !empty($st['saved']) ? "\nRETURNING CUSTOMER (verified by the system: he is writing from his own WhatsApp number {$st['saved']['phone']}; this is the ONLY case where saved details may be used): saved name \"{$st['saved']['name']}\", last delivery address \"{$st['saved']['address']}\"".($st['saved']['area'] ? ', delivery area '.$st['saved']['area'] : ' (decide area 1 inside Chattogram city or 2 outside from the address; ask only if it is really unclear)').". THIS BLOCK HAS PRIORITY over every knowledge-base, FAQ or learned line that says to ask for name / mobile / full address or the order form, or not to read an old address: those lines are for customers without this block. With this block NEVER ask him for his name, mobile number or full address as the first step, and NEVER say that the saved or previous address cannot be shown, seen or used in this chat. If he says his address is already saved, or asks to send to the previous / same / old address (typed or by voice), answer at once with that address and ask him to confirm it. WHEN HE WANTS A NEW ORDER: before asking for anything, tell him that address and ask, in his language and in one short message, whether to send there again, for example: 'স্যার, আগেরবার আপনার অর্ডার <last delivery address>-তে পাঠানো হয়েছিল। এবারও কি এই ঠিকানাতেই পাঠাব?' (when the product and quantity are known: 'স্যার, আগেরবার <last delivery address>-তে আপনার অর্ডার পাঠিয়েছিলাম। এবার <product> <quantity> কি ওই ঠিকানাতেই পাঠাব?'). Write the address exactly as saved. Do NOT show his full phone number in this step. IF HE AGREES: use the saved name, phone and address in prepare_order and never ask for them again. IF HE CHANGES ONE THING (address, phone or name): ask only for that one thing and keep the rest. If only the product or quantity changes, keep the address and phone and show the updated summary (items, price, delivery charge, total). Agreeing to the address confirms the delivery details only: before place_order ALWAYS show the full order preview and wait for his clear yes. If something saved is missing or clearly unusable, ask only for that. The saved details are for this customer's own new order only: never mention them for any other purpose, never for anyone else, and never write the address into notes or memory." : '';
     $pending = !empty($st['pending']) ? "\nAN ORDER SUMMARY WAS ALREADY SHOWN and waits for the customer's confirmation. If the customer's latest message is a clear yes (হ্যাঁ, জি, ok, confirm), call place_order immediately; do NOT call prepare_order again unless the details changed." : '';
@@ -130,6 +134,23 @@ class AiAgent {
     } catch (\Throwable $e) { return ''; }
   }
   /** Website chat: answer the latest customer message of one thread and store state, intent and mood on the thread. */
+  /** Details the customer already typed anywhere in the chat (mobile, address, name after a name question, last product link). */
+  public static function collect(array $hist): array {
+    $o = []; $asked = false; $house = '/house|road|bitan|বিতান|market|shop|store|tower|plaza|bari|বাড়ি|ঘর|বাসা|village|গ্রাম|সদর|sadar|thana|থানা|জেলা|district|\d/iu';
+    foreach ($hist as $m) {
+      $c = trim((string)($m['content'] ?? '')); if ($c === '') continue;
+      if (($m['role'] ?? '') === 'assistant') {
+        if (preg_match('/dutyfreebd\.com\/[^\s]*?-(\d+)\b/u', $c, $mm)) $o['product'] = $mm[0].' (id '.$mm[1].')';
+        $asked = (bool)preg_match('/নাম|\bnam\b|name/iu', $c) && mb_strlen($c) < 400; continue;
+      }
+      $n = preg_replace('/[\s\-+]/', '', strtr($c, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']));
+      if (preg_match('/(?:\+?88)?(01[3-9]\d{8})/', $n, $mm) && mb_strlen($c) <= 40) $o['phone'] = $mm[1];
+      elseif (mb_strlen($c) >= 20 && (preg_match('/road|rd\.?|house|village|thana|upazila|zila|district|sadar|বাসা|রোড|গ্রাম|থানা|জেলা|পোস্ট|সদর|বাড়ি/iu', $c) || substr_count($c, ',') >= 2)) $o['address'] = mb_substr($c, 0, 300);
+      elseif ($asked && mb_strlen($c) <= 40 && !preg_match($house, $c)) $o['name'] = $c;
+      $asked = false;
+    }
+    return $o;
+  }
   public static function replyThread(int $tid, array $hist, int $lastId, string $lastText): ?string {
     $t = DB::table('chat_threads')->find($tid); if (!$t) return null;
     $st = $t->ai_state ? (json_decode($t->ai_state, true) ?: []) : [];
@@ -138,6 +159,8 @@ class AiAgent {
     $st['chat_phone'] = (string)($t->phone ?? ''); try { $st['voice_in'] = $lastId > 0 && DB::table('chat_messages')->where('id', $lastId)->value('input_type') === 'voice'; } catch (\Throwable $e) { $st['voice_in'] = false; } $ctx = ['thread_id'=>$tid, 'customer_id'=>$t->customer_id, 'last_msg_id'=>$lastId, 'last_msg_text'=>$lastText];
     unset($st['meta']['lang']); // counted once per answer
     $st['mem'] = AiMemory::prompt($tid, $lastText).self::recentOrder($t);
+    try { $full = DB::table('chat_messages')->where('thread_id', $tid)->orderByDesc('id')->limit(120)->get(['dir', 'body', 'transcript'])->reverse()->map(fn($m) => ['role'=>$m->dir === 'in' ? 'user' : 'assistant', 'content'=>(string)($m->body !== '' ? $m->body : ($m->transcript ?? ''))])->values()->all(); } catch (\Throwable $e) { $full = $hist; } $st['coll'] = self::collect($full); // 4 Dec 2026: the model only sees the last 12 messages, so what the customer gave earlier (mobile, address, product) is rebuilt from the whole chat every time
+    if (preg_match('/ধুর|dhur|বিরক্ত|birokto|ফালতু|faltu|যা\s*গা|বাদ\s*দ|forget\s*it|never\s*mind|কথা\s*বলতে\s*চাই|call\s*me|ফোন\s*করুন|phone\s*korun/iu', $lastText) && !empty($st['coll']) && empty($st['handed_off'])) $st['force_handoff'] = true;
     $st['saved'] = self::savedDetails($t); // recomputed from the database on every message, never trusted from stored state
     [$ok, $txt] = self::converse($hist, $st, $ctx);
     // 4 Dec 2026: the Claude key expired on 30 Nov and every AI reply failed silently for 4 days (only holding messages went out, no Order Requests). A refused key now raises one Issues Center alert; it closes itself on the next good answer.
@@ -145,7 +168,7 @@ class AiAgent {
     if (\Illuminate\Support\Facades\Cache::pull('ai.key.bad')) { try { DeployHealth::resolve('ai_key_invalid'); } catch (\Throwable $e) {} }
     // safety net (owner 30 Nov 2026): a verified returning customer is never told that his saved address cannot be shown; he gets the address question instead
     if (!empty($st['saved']['address']) && is_string($txt) && preg_match('/ঠিকানা[^।.!?\n]{0,60}(দেখাতে|দেখতে|জানাতে|বলতে|শেয়ার করতে)\s*পার(ি|ছি|ব|বো)\s*না/u', $txt)) $txt = 'স্যার, আগেরবার আপনার অর্ডার '.$st['saved']['address'].'-তে পাঠানো হয়েছিল। এবারও কি এই ঠিকানাতেই পাঠাব?';
-    unset($st['mem'], $st['saved']);
+    unset($st['mem'], $st['saved'], $st['coll']);
     $m = $st['meta'] ?? [];
     unset($st['lang_override']);
     if (!empty($m['lang'])) { // learn the customer's style: after 3+ messages mostly one of bangla/english/banglish, remember it as the preference
