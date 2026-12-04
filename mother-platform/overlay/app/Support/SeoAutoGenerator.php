@@ -74,12 +74,13 @@ class SeoAutoGenerator {
     $desc = $base; foreach ($extras as $e) if (self::len($desc . ' ' . $e) <= 160) $desc .= ' ' . $e;
     // Cigarette brand pages (owner 4 Dec 2026: organic search is the safest channel for them): searchers type "<brand> cigarette price in bangladesh", so the title and snippet say exactly that.
     // Only facts the store states everywhere (original imported, sold by the carton, cash on delivery, delivery across Bangladesh); no price numbers, so nothing can go stale.
-    $smoke = $type === 'brand' ? (bool)preg_grep('/cigarette|vape/i', $x['cats']) : (in_array($type, ['sub', 'child'], true) && ($x['mainSlug'] ?? '') === 'cigarette-vape');
+    $smoke = $type === 'brand' ? ($x['cats'] && count(preg_grep('/cigarette|vape/i', $x['cats'])) === count($x['cats'])) : (in_array($type, ['sub', 'child'], true) && ($x['mainSlug'] ?? '') === 'cigarette-vape');
     if (!$bn && $smoke) {
-      $generic = (bool)preg_match('/cigarette|vape|nano|cigar|tobacco|brand/i', $n);
+      // Only real cigarette brands get "cigarette" + "carton" wording. Vapes, cigars, papers, Single Packet, accessories and group pages get neutral wording (no carton claim).
+      $generic = (bool)preg_match('/cigarette|vape|nano|cigar|tobacco|brand|elf\s*bar|volt|bang\s*king|puff|pod|\d+\s*k\b|rolling|paper|single\s*packet|lighter|accessor|tray|box|filter/i', $n);
       $title = self::pick($generic ? ["$nt Price in Bangladesh | $site", "$nt | $site"] : ["$nt Cigarette Price in Bangladesh | $site", "$nt Cigarette Price | $site", "$nt Price in Bangladesh | $site"], 60);
       $desc = self::pick($generic
-        ? ["$nt in Bangladesh: original imported, carton price, cash on delivery and delivery across Bangladesh from $site.", "$nt: original imported, carton price, cash on delivery across Bangladesh."]
+        ? ["$nt in Bangladesh: original imported, cash on delivery and delivery across Bangladesh from $site.", "$nt in Bangladesh: original imported, cash on delivery."]
         : ["$nt cigarette carton price in Bangladesh. Original imported, cash on delivery and delivery across Bangladesh from $site.", "$nt cigarette carton price in Bangladesh. Original imported, cash on delivery.", "$nt cigarette price in Bangladesh, cash on delivery."], 160);
       if (!$generic) $smokeFocus = mb_strtolower($n) . ' cigarette price in bangladesh';
     }
