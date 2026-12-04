@@ -235,4 +235,18 @@ class IncompleteCall
       return $m[$c->status] ?? null;
     } catch (\Throwable $e) { return null; }
   }
+  /** Compact call history for the incomplete list: "AI calls 2 · last 08:02 PM · no key" with a per-attempt tooltip. HTML, already escaped. */
+  public static function badge(object $i): string {
+    try {
+      if (!self::ready()) return '';
+      $cs = DB::table('incomplete_calls')->where('incomplete_id', $i->id)->where('test', false)->orderBy('id')->get(); if ($cs->isEmpty()) return '';
+      $lab = ['confirmed' => ['wants order', '#15803D'], 'cancelled' => ['cancelled', '#B91C1C'], 'agent' => ['wants agent', '#B45309'], 'calling' => ['calling now', '#1D4ED8'], 'answered' => ['calling now', '#1D4ED8'], 'no_input' => ['picked up, no key', '#B45309'], 'no_answer' => ['no answer', '#6B7280'], 'busy' => ['busy', '#6B7280'], 'failed' => ['failed', '#B91C1C']];
+      $tm = fn($t) => \Carbon\Carbon::parse($t)->timezone('Asia/Dhaka')->format('d M h:i A');
+      $tip = []; foreach ($cs as $c) { $tip[] = '#' . $c->attempt . ' ' . $tm($c->started_at ?: $c->created_at) . ' - ' . ($lab[$c->status][0] ?? $c->status) . ($c->duration ? ' (' . (int)$c->duration . 's)' : ''); }
+      $l = $cs->last(); [$t, $col] = $lab[$l->status] ?? [$l->status, '#6B7280'];
+      $max = max(1, (int)self::set('max_attempts', '2')); $nx = '';
+      if (in_array($l->status, ['no_input', 'no_answer', 'busy'], true) && $cs->count() < $max && $l->next_attempt_at && $i->status === 'open') $nx = ' · next ' . $tm($l->next_attempt_at);
+      return '<div title="' . e(implode("\n", $tip)) . '" style="margin-top:4px;font-size:11px;line-height:1.35;color:#374151;white-space:nowrap"><b>AI calls ' . $cs->count() . '/' . $max . '</b><br><span style="color:' . $col . ';font-weight:600">' . e($t) . '</span> · ' . e($tm($l->started_at ?: $l->created_at)) . e($nx) . '</div>';
+    } catch (\Throwable $e) { return ''; }
+  }
 }
