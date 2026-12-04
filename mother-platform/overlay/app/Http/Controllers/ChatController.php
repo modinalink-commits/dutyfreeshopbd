@@ -127,10 +127,10 @@ class ChatController extends Controller {
   public function thread($id) {
     $t = DB::table('chat_threads')->find($id); abort_unless($t, 404);
     $card = Chat::cards([$t])[0];
-    $msgs = DB::table('chat_messages')->where('thread_id', $id)->orderByDesc('id')->limit(61)->get()->take(60)->reverse()->values()->map(fn($m) => [
-      'id'=>$m->id, 'dir'=>$m->dir, 'kind'=>$m->kind, 'body'=>$m->body, 'att'=>$m->attachment_url, 'att_type'=>$m->attachment_type, 'by'=>$m->user_name, 'is_ai'=>(bool)($m->is_ai ?? false), 'status'=>$m->status, 'error'=>$m->error, 'read'=>!empty($m->read_at), 'transcript'=>$m->transcript ?? null, 'cards'=>Chat::productCards($m->body),
+    $msgs = DB::table('chat_messages')->where('thread_id', $id)->when(self::msgEdReady(), fn($q) => $q->whereNull('deleted_at'))->orderByDesc('id')->limit(61)->get()->take(60)->reverse()->values()->map(fn($m) => [
+      'id'=>$m->id, 'dir'=>$m->dir, 'kind'=>$m->kind, 'body'=>$m->body, 'att'=>$m->attachment_url, 'att_type'=>$m->attachment_type, 'by'=>$m->user_name, 'is_ai'=>(bool)($m->is_ai ?? false), 'status'=>$m->status, 'error'=>$m->error, 'read'=>!empty($m->read_at), 'edited'=>!empty($m->edited_at), 'transcript'=>$m->transcript ?? null, 'cards'=>Chat::productCards($m->body),
       'at'=>\Carbon\Carbon::parse($m->created_at)->toIso8601String()]);
-    $hasMore = DB::table('chat_messages')->where('thread_id', $id)->count() > 60;
+    $hasMore = DB::table('chat_messages')->where('thread_id', $id)->when(self::msgEdReady(), fn($q) => $q->whereNull('deleted_at'))->count() > 60;
     $cust = $t->customer_id ? DB::table('customers')->find($t->customer_id) : ($t->phone ? DB::table('customers')->where('phone', $t->phone)->first() : null);
     $orders = $t->phone ? DB::table('orders')->where('phone', $t->phone)->orderByDesc('id')->limit(8)->get(['id', 'invoice', 'status', 'total', 'created_at', 'courier', 'consignment_id', 'tracking_code', 'courier_status'])->map(fn($o) => (array)$o + ['at'=>\Carbon\Carbon::parse($o->created_at)->toIso8601String(), 'date'=>\Carbon\Carbon::parse($o->created_at)->timezone('Asia/Dhaka')->format('d M Y')]) : collect();
     $intel = null;
@@ -172,17 +172,18 @@ class ChatController extends Controller {
 
   public function messagesAfter(Request $r, $id) {
     $map = fn($m) => [
-      'id'=>$m->id, 'dir'=>$m->dir, 'kind'=>$m->kind, 'body'=>$m->body, 'att'=>$m->attachment_url, 'att_type'=>$m->attachment_type, 'by'=>$m->user_name, 'is_ai'=>(bool)($m->is_ai ?? false), 'status'=>$m->status, 'error'=>$m->error, 'read'=>!empty($m->read_at), 'transcript'=>$m->transcript ?? null, 'cards'=>Chat::productCards($m->body),
+      'id'=>$m->id, 'dir'=>$m->dir, 'kind'=>$m->kind, 'body'=>$m->body, 'att'=>$m->attachment_url, 'att_type'=>$m->attachment_type, 'by'=>$m->user_name, 'is_ai'=>(bool)($m->is_ai ?? false), 'status'=>$m->status, 'error'=>$m->error, 'read'=>!empty($m->read_at), 'edited'=>!empty($m->edited_at), 'transcript'=>$m->transcript ?? null, 'cards'=>Chat::productCards($m->body),
       'at'=>\Carbon\Carbon::parse($m->created_at)->toIso8601String()];
     if ($r->query('before')) { // older history, newest-first page of 40 (lazy "load older")
-      $rows = DB::table('chat_messages')->where('thread_id', $id)->where('id', '<', (int)$r->query('before'))->orderByDesc('id')->limit(41)->get();
+      $rows = DB::table('chat_messages')->where('thread_id', $id)->where('id', '<', (int)$r->query('before'))->when(self::msgEdReady(), fn($q) => $q->whereNull('deleted_at'))->orderByDesc('id')->limit(41)->get();
       return response()->json(['messages'=>$rows->take(40)->reverse()->values()->map($map), 'has_more'=>$rows->count() > 40]);
     }
     $after = (int)$r->query('after');
-    $m = DB::table('chat_messages')->where('thread_id', $id)->where('id', '>', $after)->orderBy('id')->get()->map($map);
+    $m = DB::table('chat_messages')->where('thread_id', $id)->where('id', '>', $after)->when(self::msgEdReady(), fn($q) => $q->whereNull('deleted_at'))->orderBy('id')->get()->map($map);
+    $gone = []; $edits = []; if (self::msgEdReady()) { $gone = DB::table('chat_messages')->where('thread_id', $id)->where('deleted_at', '>=', now()->subMinutes(30))->pluck('id')->all(); $edits = DB::table('chat_messages')->where('thread_id', $id)->whereNull('deleted_at')->where('edited_at', '>=', now()->subMinutes(30))->get(['id', 'body'])->map(fn($e) => ['id'=>$e->id, 'body'=>$e->body])->all(); }
     $t = DB::table('chat_threads')->find($id);
     $pres = $r->has('pv') && $t ? \App\Support\ChatOwner::presence((int)$id, auth()->user(), $r->boolean('ty')) : null;
-    return response()->json(['messages'=>$m, 'staff'=>$pres, 'owner'=>$r->has('pv') ? self::ownerInfo((int)$id) : null, 'status'=>$t->status ?? null, 'unread'=>$t && $t->awaiting_reply ? (int)$t->unread : 0, 'awaiting'=>$t ? (bool)$t->awaiting_reply : false, 'replied'=>$t ? (!$t->awaiting_reply && !empty($t->last_successful_agent_reply_at)) : false,
+    return response()->json(['messages'=>$m, 'gone'=>$gone, 'edits'=>$edits, 'staff'=>$pres, 'owner'=>$r->has('pv') ? self::ownerInfo((int)$id) : null, 'status'=>$t->status ?? null, 'unread'=>$t && $t->awaiting_reply ? (int)$t->unread : 0, 'awaiting'=>$t ? (bool)$t->awaiting_reply : false, 'replied'=>$t ? (!$t->awaiting_reply && !empty($t->last_successful_agent_reply_at)) : false,
       'transcripts'=>DB::table('chat_messages')->where('thread_id', $id)->where('dir', 'in')->where('attachment_type', 'audio')->whereNotNull('transcript')->orderByDesc('id')->limit(5)->get(['id', 'transcript'])]);
   }
 
@@ -796,9 +797,38 @@ class ChatController extends Controller {
     return response()->json(['ok'=>true, 'id'=>$m->id ?? null, 'url'=>$url, 'at'=>$m ? \Carbon\Carbon::parse($m->created_at)->toIso8601String() : null]);
   }
   public function typing($id) { $t = DB::table('chat_threads')->find($id); if ($t && !\Illuminate\Support\Facades\Cache::add('chat.typing.sent.'.$id, 1, 4)) return response()->json(['ok'=>true]); if ($t) Chat::typing($t); return response()->json(['ok'=>true]); }
+  private static function msgEdReady(): bool { static $ok = null; if ($ok === null) { try { $ok = \Illuminate\Support\Facades\Schema::hasColumn('chat_messages', 'deleted_at'); } catch (\Throwable $e) { $ok = false; } } return $ok; }
+  /** A sent message the current user may change: its own sender, or an admin. Customer messages and deleted ones are never touched. */
+  private function msgOwn($id) {
+    abort_unless(self::msgEdReady(), 503);
+    $m = DB::table('chat_messages')->find($id); abort_unless($m && $m->dir === 'out' && empty($m->deleted_at), 404);
+    $u = auth()->user(); $adm = in_array((string)($u->role ?? ''), ['super', 'admin'], true);
+    abort_unless($adm || (string)$m->user_name === (string)($u->name ?? '-'), 403);
+    return $m;
+  }
+  private static function msgSync(int $tid): void {
+    $l = DB::table('chat_messages')->where('thread_id', $tid)->whereNull('deleted_at')->orderByDesc('id')->first(['body', 'dir', 'attachment_type']);
+    if ($l) DB::table('chat_threads')->where('id', $tid)->update(['last_message'=>mb_substr(trim((string)$l->body) !== '' ? (string)$l->body : ($l->attachment_type === 'audio' ? '🎤 Voice message' : '[attachment]'), 0, 300)]);
+  }
+  private static function msgNote(int $tid): ?string { $ch = (string)DB::table('chat_threads')->where('id', $tid)->value('channel'); return in_array($ch, ['facebook', 'instagram', 'whatsapp', 'sms'], true) ? 'Changed here only. The customer still sees the original on ' . ucfirst($ch) . '.' : null; }
+  public function msgEdit(Request $r, $id) {
+    $m = $this->msgOwn($id); $b = trim((string)$r->input('body', '')); abort_if($b === '' || mb_strlen($b) > 4000, 422);
+    if ($b === (string)$m->body) return response()->json(['ok'=>true, 'body'=>$b, 'note'=>null]);
+    DB::table('chat_messages')->where('id', $id)->update(['body'=>$b, 'edited_at'=>now(), 'edited_by'=>mb_substr((string)auth()->user()->name, 0, 80), 'orig_body'=>$m->orig_body ?? $m->body]);
+    self::msgSync((int)$m->thread_id);
+    try { \App\Support\Procure::audit('chat.message_edit', 'Chat message #' . $id . ' (thread ' . $m->thread_id . ') edited', ['body'=>mb_substr((string)$m->body, 0, 300)], ['body'=>mb_substr($b, 0, 300)]); } catch (\Throwable $e) {}
+    return response()->json(['ok'=>true, 'body'=>$b, 'note'=>self::msgNote((int)$m->thread_id)]);
+  }
+  public function msgDelete($id) {
+    $m = $this->msgOwn($id);
+    DB::table('chat_messages')->where('id', $id)->update(['deleted_at'=>now(), 'deleted_by'=>mb_substr((string)auth()->user()->name, 0, 80)]);
+    self::msgSync((int)$m->thread_id);
+    try { \App\Support\Procure::audit('chat.message_delete', 'Chat message #' . $id . ' (thread ' . $m->thread_id . ') deleted', ['body'=>mb_substr((string)$m->body, 0, 300)], null); } catch (\Throwable $e) {}
+    return response()->json(['ok'=>true, 'note'=>self::msgNote((int)$m->thread_id)]);
+  }
   public function webPoll(Request $r) {
     $t = $this->webThread((string)$r->query('token'));
-    $m = DB::table('chat_messages')->where('thread_id', $t->id)->where('id', '>', (int)$r->query('after'))->orderBy('id')->get(['id', 'dir', 'body', 'attachment_url', 'attachment_type', 'created_at', 'read_at', 'user_name'])
+    $m = DB::table('chat_messages')->where('thread_id', $t->id)->where('id', '>', (int)$r->query('after'))->when(self::msgEdReady(), fn($q) => $q->whereNull('deleted_at'))->orderBy('id')->get(['id', 'dir', 'body', 'attachment_url', 'attachment_type', 'created_at', 'read_at', 'user_name'])
       ->map(fn($m) => ['id'=>$m->id, 'dir'=>$m->dir, 'body'=>$m->body, 'att'=>$m->attachment_url, 'att_type'=>$m->attachment_type, 'at'=>\Carbon\Carbon::parse($m->created_at)->toIso8601String(), 'seen'=>(bool)$m->read_at]);
     $seen = (int)DB::table('chat_messages')->where('thread_id', $t->id)->where('dir', 'in')->whereNotNull('read_at')->max('id');
     return response()->json(['messages'=>$m, 'seen_upto'=>$seen, 'closed'=>$t->status === 'resolved', 'typing'=>\Illuminate\Support\Facades\Cache::has('chat.typing.'.$t->id)]);

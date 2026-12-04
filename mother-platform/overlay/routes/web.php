@@ -200,6 +200,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::post('/chat/thread/{id}/photo-test', [\App\Http\Controllers\ChatController::class,'photoTest']);
   Route::post('/chat/polish', [\App\Http\Controllers\ChatController::class,'polish'])->middleware('throttle:60,1');
   Route::post('/chat/thread/{id}/note', [\App\Http\Controllers\ChatController::class,'note'])->whereNumber('id')->middleware('throttle:60,1');
+  Route::post('/chat/message/{id}/edit', [\App\Http\Controllers\ChatController::class,'msgEdit'])->whereNumber('id')->middleware('throttle:60,1'); Route::post('/chat/message/{id}/delete', [\App\Http\Controllers\ChatController::class,'msgDelete'])->whereNumber('id')->middleware('throttle:60,1');
   Route::get('/email', [\App\Http\Controllers\EmailAdminController::class,'index']); Route::post('/email', [\App\Http\Controllers\EmailAdminController::class,'save'])->middleware('throttle:20,1'); Route::get('/email/preview/{kind}', [\App\Http\Controllers\EmailAdminController::class,'preview'])->where('kind','[a-z]+');
   Route::get('/back-in-store-sms/recent', [\App\Http\Controllers\PublishNoticeController::class,'recent']);
   Route::get('/back-in-store-sms', [\App\Http\Controllers\PublishNoticeController::class,'index']); Route::post('/back-in-store-sms', [\App\Http\Controllers\PublishNoticeController::class,'save']);
