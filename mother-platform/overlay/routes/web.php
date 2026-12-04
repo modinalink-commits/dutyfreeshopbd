@@ -804,6 +804,8 @@ Route::withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestF
   Route::post('/account/facebook/disconnect', [\App\Http\Controllers\AccountController::class,'fbDisconnect']);
   Route::post('/account/set-password', [\App\Http\Controllers\AccountController::class,'setPassword']);
   Route::post('/account/mobile', [\App\Http\Controllers\AccountController::class,'addMobile']);
+  Route::post('/account/mobile/code', [\App\Http\Controllers\AccountController::class,'mobileCode'])->middleware('throttle:20,1');
+  Route::post('/account/mobile/verify', [\App\Http\Controllers\AccountController::class,'mobileVerify'])->middleware('throttle:20,1');
   Route::post('/account/app-activate', [\App\Http\Controllers\AccountController::class,'appActivate']);
   Route::get('/account/app-reward', [\App\Http\Controllers\AccountController::class,'appRewardInfo']);
   Route::post('/account/forgot-email', [\App\Http\Controllers\AccountController::class,'forgotEmail']);

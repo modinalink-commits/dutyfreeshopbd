@@ -221,16 +221,48 @@ class AccountController extends StoreController {
     DB::table('customers')->where('id', $c->id)->update(['password'=>Hash::make($d['password']), 'updated_at'=>now()]); \App\Support\CustAuth::link((int)$c->id, 'email', mb_strtolower($c->email), $c->email, $c->name);
     return response()->json(['ok'=>true]);
   }
-  /** Add / complete the mobile number from the profile. */
+  /** Send a code for the profile mobile: a new number (no phone saved) or the saved, unverified one. */
+  public function mobileCode(Request $r) {
+    $c = $this->me($r); if (!$c) return response()->json([], 401); \App\Support\PhoneRule::trim($r);
+    $p = $c->phone ?: null;
+    if (!$p) { $d = $r->validate(['phone'=>['required','string',new \App\Support\PhoneRule]]); $p = $this->norm($d['phone']); if (!$p) return response()->json(['sent'=>false,'error'=>'সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'], 422); }
+    elseif ($c->phone_verified_at) return response()->json(['sent'=>false,'error'=>'আপনার নম্বর আগেই ভেরিফাই করা আছে।'], 422);
+    if (!Sms::configured()) return response()->json(['sent'=>false,'error'=>'এই মুহূর্তে SMS কোড পাঠানো যাচ্ছে না। একটু পরে চেষ্টা করুন অথবা কল করুন।'], 503);
+    if (!$c->phone) { $o = DB::table('customers')->where('phone', $p)->where('id', '!=', $c->id)->whereNotNull('password')->exists(); if ($o) return response()->json(['sent'=>false,'error'=>'এই নম্বরটি অন্য একটি অ্যাকাউন্টে ব্যবহৃত।'], 422); }
+    if (Cache::has("ac.otp.cool.$p")) return response()->json(['sent'=>false,'error'=>'কোড একটু আগেই পাঠানো হয়েছে। ১ মিনিট পরে আবার চেষ্টা করুন।'], 429);
+    $hr = "ac.otp.hr.$p"; Cache::add($hr, 0, 3600);
+    if ((int)Cache::get($hr, 0) >= 8) return response()->json(['sent'=>false,'error'=>'অনেকবার কোড চাওয়া হয়েছে। ১ ঘণ্টা পরে চেষ্টা করুন।'], 429);
+    Cache::increment($hr);
+    Cache::add('sms.otp.day', 0, 86400); if ((int)Cache::get('sms.otp.day', 0) >= 3000) return response()->json(['sent'=>false,'error'=>'এই মুহূর্তে SMS কোড পাঠানো যাচ্ছে না।'], 503);
+    Cache::increment('sms.otp.day');
+    $code = (string)random_int(100000, 999999);
+    Cache::put($this->otpKey('mobile', $p), ['h'=>hash('sha256', $code.$p.config('app.key')), 't'=>0], 300); Cache::put("ac.otp.cool.$p", 1, 60);
+    Sms::queue(Sms::number($p), \App\Support\SmsText::otp($code), 'account_otp');
+    return response()->json(['sent'=>true]);
+  }
+  /** Add the mobile number from the profile (verified by SMS code when SMS is on). */
   public function addMobile(Request $r) {
     $c = $this->me($r); if (!$c) return response()->json([], 401); \App\Support\PhoneRule::trim($r);
     if ($c->phone) return response()->json(['ok'=>false, 'error'=>'মোবাইল নম্বর বদলাতে সাপোর্টে যোগাযোগ করুন।'], 422);
     $d = $r->validate(['phone'=>['required','string',new \App\Support\PhoneRule], 'code'=>'nullable|string|max:10']); $p = $this->norm($d['phone']); if (!$p) return response()->json(['ok'=>false, 'error'=>'সঠিক মোবাইল নম্বর দিন'], 422);
     if ($this->throttle($r, 'am'.$c->id, 8)) return response()->json(['ok'=>false, 'error'=>'অনেকবার চেষ্টা হয়েছে, পরে চেষ্টা করুন'], 429); $this->hit($r, 'am'.$c->id);
-    $ok = !empty($d['code']) && $this->otpCheck('register', $p, $d['code']) ? true : null;
+    $ok = false;
+    if (!empty($d['code'])) { $ok = $this->otpCheck('mobile', $p, $d['code']); if (!$ok) return response()->json(['ok'=>false, 'need_code'=>true, 'error'=>'কোড ঠিক নয় বা মেয়াদ শেষ। আবার কোড পাঠান।'], 422); }
+    elseif (Sms::configured()) return response()->json(['ok'=>false, 'need_code'=>true, 'error'=>'মোবাইলে পাঠানো কোড দিন। কোড না পেলে "কোড পাঠান" চাপুন।'], 422);
     $e = \App\Support\CustAuth::addMobile($c, $p, $ok ? '1' : null);
-    if ($e === 'NEED_CODE') return response()->json(['ok'=>false, 'need_code'=>true, 'error'=>'এই নম্বরে আগের তথ্য আছে। মোবাইলে পাঠানো কোড দিন।'], 422);
+    if ($e === 'NEED_CODE') return response()->json(['ok'=>false, 'need_code'=>true, 'error'=>'মোবাইলে পাঠানো কোড দিন।'], 422);
     if ($e) return response()->json(['ok'=>false, 'error'=>$e], 422);
+    return response()->json(['ok'=>true]);
+  }
+  /** Verify the already saved mobile number with an SMS code. */
+  public function mobileVerify(Request $r) {
+    $c = $this->me($r); if (!$c) return response()->json([], 401);
+    if (!$c->phone) return response()->json(['ok'=>false,'error'=>'আগে মোবাইল নম্বর যোগ করুন।'], 422);
+    if ($c->phone_verified_at) return response()->json(['ok'=>true]);
+    $d = $r->validate(['code'=>'required|string|max:10']);
+    if ($this->throttle($r, 'mv'.$c->id, 8)) return response()->json(['ok'=>false,'error'=>'অনেকবার চেষ্টা হয়েছে, পরে চেষ্টা করুন'], 429); $this->hit($r, 'mv'.$c->id);
+    if (!$this->otpCheck('mobile', (string)$c->phone, $d['code'])) return response()->json(['ok'=>false,'error'=>'কোড ঠিক নয় বা মেয়াদ শেষ। আবার কোড পাঠান।'], 422);
+    DB::table('customers')->where('id', $c->id)->update(['phone_verified_at'=>now(), 'updated_at'=>now()]);
     return response()->json(['ok'=>true]);
   }
   /** Forgot password by email (works when an email provider is configured). */
