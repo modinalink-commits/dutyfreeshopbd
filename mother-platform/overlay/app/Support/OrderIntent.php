@@ -18,6 +18,8 @@ class OrderIntent {
   const NOT = ['status', 'স্ট্যাটাস', 'cancel', 'বাতিল', 'ক্যান্সেল', 'track', 'ট্র্যাক', 'কোথায়', 'kothay', 'kobe pabo', 'কবে পাব', 'কবে পাবো', 'refund', 'ফেরত', 'return', 'complain', 'অভিযোগ', 'পৌঁছায়নি', 'pouchay', 'পাইনি', 'pai ni', 'invoice', 'order number', 'অর্ডার নম্বর', 'অর্ডার ডেলিভারি', 'order delivery', 'chilo', 'ছিল'];
   /** English number words before a unit ("One cartoon", "two carton") and Banglish "pathay/pathaya/pathaiya den". */
   const QTY_EN = '/\b(one|two|three|four|five|six|ten)\s+(carton|cartoon|ctn|caron|carten|cartan|pack|packet|pcs|piece)s?\b/iu';
+  /** 4 Dec 2026 live case "Ami 4packet oder kortay chai": common misspellings of order (oder/odar/ordar/arder/অডার) with a want-verb, and packet/pack/প্যাকেট as an order unit. */
+  const TYPO = '/\b(?:oder|odar|ordar|ordr|arder|ordar)\s*(?:korte|kortay|kortey|korta|korbo|korbe|dibo|dite|diya|den|din)\b|(?:অডার|অর্ডার|অর্ডা)\s*(?:করতে|করবো|করব|দিতে|দিবো|দিব)|(?:\d+|[০-৯]+)\s*(?:packet|pakit|paket|pack|প্যাকেট|প্যাকেজ)/iu';
   const SEND_EN = '/\bpath(?:ay|aya|aiya|ai|aye|iye|aiye)\s*(?:den|din|dao|diben|deben|dibo)\b/iu';
   public static function detect(string $body): ?string {
     $b = mb_strtolower(trim($body)); if ($b === '' || mb_strlen($b) > 220) return null;
@@ -25,6 +27,7 @@ class OrderIntent {
     foreach (self::STRONG as $w) if (mb_strpos($b, $w) !== false) return $w;
     foreach (self::QUESTION as $q) if (mb_strpos($b, $q) !== false) return null;
     foreach (self::COMMIT as $w) if (mb_strpos($b, $w) !== false) return $w;
+    if (preg_match(self::TYPO, $b, $m)) return trim($m[0]);
     if (preg_match(self::QTY, $b, $m)) return trim($m[0]);
     if (preg_match(self::QTY_EN, $b, $m)) return trim($m[0]);
     if (preg_match(self::SEND_EN, $b, $m)) return trim($m[0]);
