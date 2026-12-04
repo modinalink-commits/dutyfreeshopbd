@@ -166,6 +166,8 @@ class StoreController extends Controller {
     return $x + ['s'=>$s, 'cats'=>$this->cats(), 'subs'=>$this->subs(), 'wa'=>$wa, 'areas'=>$areas, 'rules'=>$this->rules()];
   }
   private function q() { return \App\Support\StockGuard::listable(DB::table('products')->where('published',true)); }
+  /** Direct product pages (owner 4 Dec 2026): a published product that is out of stock is hidden from lists, but its own URL still opens (Out of stock, ordering off) so Google keeps it indexed and a search click lands on it. Same domain/channel rules as lists, only the stock filter is dropped. */
+  private function qPage() { $qb = DB::table('products')->where('published', true); \App\Support\CleanSite::apply($qb, 'products.'); \App\Support\ChannelScope::apply($qb, 'products.'); return $qb; }
   private function sorted($q, $sort) {
     return match ($sort) { 'price_asc'=>$q->orderBy('price'), 'price_desc'=>$q->orderByDesc('price'), 'popular'=>$q->orderByDesc('stock'), default=>$q->orderByDesc('id') };
   }
@@ -509,7 +511,7 @@ class StoreController extends Controller {
   public function productByChild(string $cat, string $sub, string $child, string $slug) { return $this->productByPath($cat, $sub, $slug, $child); }
   public function productByPath(string $cat, string $sub, string $slug, ?string $child = null) {
     $c = $this->cats()[$cat] ?? null; if (!$c) return $this->notFound();
-    $cands = $this->q()->where('category_id',$c->id)->where('path_slug',$slug)->orderBy('id')->get();
+    $cands = $this->qPage()->where('category_id',$c->id)->where('path_slug',$slug)->orderBy('id')->get();
     if ($child !== null) $cands = $cands->filter(fn($x) => \App\Support\Slugs::slug($x->sub_sub, 60) === $child)->values();
     $p = $cands->isEmpty() ? null : ($cands->first(fn($x) => \App\Support\Slugs::subSlug($x->sub) === $sub) ?? ($cands->count() === 1 ? $cands->first() : null));
     if (!$p && $child !== null) return $this->notFound();
@@ -523,9 +525,9 @@ class StoreController extends Controller {
   /** Legacy /p/ID-name URLs: 301 to the canonical hierarchy URL. */
   public function product(string $key) {
     if (!preg_match('/^(m?)(\d+)(?:-(.*))?$/', $key, $m)) return $this->notFound();
-    $p = $m[1] === 'm' ? $this->q()->where('id',(int)$m[2])->first() : $this->q()->where('ext_id',(int)$m[2])->first();
+    $p = $m[1] === 'm' ? $this->qPage()->where('id',(int)$m[2])->first() : $this->qPage()->where('ext_id',(int)$m[2])->first();
     if (!$p) return $this->notFound();
-    if (empty($p->path_slug)) { \App\Support\Slugs::assignAll(); $p = $this->q()->where('id',$p->id)->first(); }
+    if (empty($p->path_slug)) { \App\Support\Slugs::assignAll(); $p = $this->qPage()->where('id',$p->id)->first(); }
     $u = self::url($p);
     if (!str_starts_with($u, '/p/')) return redirect($u, 301);
     return $this->renderProduct($p);
@@ -899,7 +901,7 @@ class StoreController extends Controller {
     }
     if ($rd = \App\Support\SeoMgr::redirect(request()->path())) return redirect($rd->to_url, (int)$rd->type);
     if (preg_match('#^product/([a-z0-9\-]+)$#i', $pp, $lm) && preg_match('/-(\d{3,6})$/', $lm[1], $lid)) { // old site /product/name-EXTID -> current canonical URL
-      $lp = $this->q()->where('ext_id', (int)$lid[1])->first() ?: DB::table('products')->where('ext_id', (int)$lid[1])->where('published', true)->first();
+      $lp = $this->qPage()->where('ext_id', (int)$lid[1])->first() ?: DB::table('products')->where('ext_id', (int)$lid[1])->where('published', true)->first();
       if ($lp) { if (empty($lp->path_slug)) { \App\Support\Slugs::assignAll(); $lp = DB::table('products')->where('id', $lp->id)->first(); } return redirect(self::url($lp), 301); }
       return response()->view('store.missing', $this->base(['title'=>'পেজ পাওয়া যায়নি | DutyFree BD', 'desc'=>'', 'canon'=>url('/'), 'noindex'=>true]), 410); // product no longer exists: tell Google it is gone for good
     }
@@ -963,7 +965,7 @@ class StoreController extends Controller {
       }
       // only pages that really open: tobacco/vape stays off Google (also when its group_key is empty), and a stock-controlled product at zero stock has no public page (404), so it must not be in the sitemap
       $smkIds = \App\Support\ChannelScope::indexable() ? [] : $this->cats()->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all();
-      $pq = \App\Support\StockGuard::listable(DB::table('products')->where('published',true));
+      $pq = $this->qPage(); // owner 4 Dec 2026: out-of-stock products stay in the sitemap (their pages open), only the lists hide them
       // best sellers (units sold in the last 90 days, not cancelled/incomplete): own sitemap part listed first, so Google meets the pages that matter most before the ~28k others
       $topIds = [];
       try { $topIds = []; foreach (DB::table('order_items as i')->join('orders as o', 'o.id', '=', 'i.order_id')->whereNotIn('o.status', ['Cancel', 'Incomplete'])->where('o.created_at', '>=', now()->subDays(90))->whereNotNull('i.product_id')->groupBy('i.product_id')->selectRaw('i.product_id as pid, sum(i.qty) as q')->orderByDesc('q')->limit(1000)->get() as $r) $topIds[(int)$r->pid] = (int)$r->q; } catch (\Throwable $e) { \Illuminate\Support\Facades\Log::warning('sitemap best-sellers query failed: ' . $e->getMessage()); }
