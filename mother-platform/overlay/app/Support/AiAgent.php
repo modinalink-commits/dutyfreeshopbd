@@ -89,7 +89,7 @@ class AiAgent {
     // server-side safety net: refund / cancel / complaint / angry / low confidence always reach a person, even if the model forgot to hand off
     if (!empty($st['force_handoff']) && empty($st['handed_off'])) {
       $last = '';  foreach (array_reverse($hist) as $m) if (($m['role'] ?? '') === 'user') { $last = (string)$m['content']; break; }
-      $r = AgentHandoff::create($ctx, $st, 'Auto: '.($st['meta']['intent'] ?? 'other').' / '.($st['meta']['mood'] ?? ''), 'Last customer message: '.mb_substr($last, 0, 400), in_array($st['meta']['mood'] ?? '', ['angry', 'upset'], true) ? 'high' : 'normal');
+      $r = AgentHandoff::create($ctx, $st, 'Auto: '.(!empty($st['stall_reason']) ? 'AI could not finish the order though mobile, address and product were given' : ($st['meta']['intent'] ?? 'other').' / '.($st['meta']['mood'] ?? '')), 'Last customer message: '.mb_substr($last, 0, 400).(!empty($st['draft']) ? "\nDetails the customer already gave: ".json_encode($st['draft'], JSON_UNESCAPED_UNICODE) : ''), in_array($st['meta']['mood'] ?? '', ['angry', 'upset'], true) || !empty($st['stall_reason']) ? 'high' : 'normal');
       $trace[] = ['tool'=>'handoff_to_human(auto)', 'input'=>[], 'result'=>$r]; if ($text === '') $text = (string)($r['tell_customer'] ?? '');
     }
     // safety net: when the AI tells the customer "I am sending this to the team" it must really become a hand-off (otherwise the chat sits with nobody and the AI keeps nudging)
@@ -159,7 +159,10 @@ class AiAgent {
     $st['chat_phone'] = (string)($t->phone ?? ''); try { $st['voice_in'] = $lastId > 0 && DB::table('chat_messages')->where('id', $lastId)->value('input_type') === 'voice'; } catch (\Throwable $e) { $st['voice_in'] = false; } $ctx = ['thread_id'=>$tid, 'customer_id'=>$t->customer_id, 'last_msg_id'=>$lastId, 'last_msg_text'=>$lastText];
     unset($st['meta']['lang']); // counted once per answer
     $st['mem'] = AiMemory::prompt($tid, $lastText).self::recentOrder($t);
-    try { $full = DB::table('chat_messages')->where('thread_id', $tid)->orderByDesc('id')->limit(120)->get(['dir', 'body', 'transcript'])->reverse()->map(fn($m) => ['role'=>$m->dir === 'in' ? 'user' : 'assistant', 'content'=>(string)($m->body !== '' ? $m->body : ($m->transcript ?? ''))])->values()->all(); } catch (\Throwable $e) { $full = $hist; } $st['coll'] = self::collect($full); // 4 Dec 2026: the model only sees the last 12 messages, so what the customer gave earlier (mobile, address, product) is rebuilt from the whole chat every time
+    try { $full = DB::table('chat_messages')->where('thread_id', $tid)->orderByDesc('id')->limit(120)->get(['dir', 'body', 'transcript'])->reverse()->map(fn($m) => ['role'=>$m->dir === 'in' ? 'user' : 'assistant', 'content'=>(string)($m->body !== '' ? $m->body : ($m->transcript ?? ''))])->values()->all(); } catch (\Throwable $e) { $full = $hist; } $new = self::collect($full); $dr = (array)($st['draft'] ?? []); if (!empty($st['draft_at']) && time() - (int)$st['draft_at'] > 259200) $dr = []; // a draft older than 3 days is dropped
+    foreach ($new as $k => $v) $dr[$k] = $v; $st['draft'] = $dr; if ($dr) $st['draft_at'] = time(); $st['coll'] = $dr; // the order draft is saved with the thread (not only rebuilt), so it survives even a very long chat
+    // stuck detector (4 Dec 2026): mobile + address + product are all known but the AI still has no cart / summary after 2 turns -> a person takes over with all the details
+    if (!empty($dr['phone']) && !empty($dr['address']) && !empty($dr['product']) && empty($st['handed_off']) && (int)($st['stall'] ?? 0) >= 2) { $st['force_handoff'] = true; $st['stall_reason'] = 'stuck'; } // 4 Dec 2026: the model only sees the last 12 messages, so what the customer gave earlier (mobile, address, product) is rebuilt from the whole chat every time
     if (preg_match('/ধুর|dhur|বিরক্ত|birokto|ফালতু|faltu|যা\s*গা|বাদ\s*দ|forget\s*it|never\s*mind|কথা\s*বলতে\s*চাই|call\s*me|ফোন\s*করুন|phone\s*korun/iu', $lastText) && !empty($st['coll']) && empty($st['handed_off'])) $st['force_handoff'] = true;
     $st['saved'] = self::savedDetails($t); // recomputed from the database on every message, never trusted from stored state
     [$ok, $txt] = self::converse($hist, $st, $ctx);
@@ -168,7 +171,8 @@ class AiAgent {
     if (\Illuminate\Support\Facades\Cache::pull('ai.key.bad')) { try { DeployHealth::resolve('ai_key_invalid'); } catch (\Throwable $e) {} }
     // safety net (owner 30 Nov 2026): a verified returning customer is never told that his saved address cannot be shown; he gets the address question instead
     if (!empty($st['saved']['address']) && is_string($txt) && preg_match('/ঠিকানা[^।.!?\n]{0,60}(দেখাতে|দেখতে|জানাতে|বলতে|শেয়ার করতে)\s*পার(ি|ছি|ব|বো)\s*না/u', $txt)) $txt = 'স্যার, আগেরবার আপনার অর্ডার '.$st['saved']['address'].'-তে পাঠানো হয়েছিল। এবারও কি এই ঠিকানাতেই পাঠাব?';
-    unset($st['mem'], $st['saved'], $st['coll']);
+    if (!empty($st['draft']['phone']) && !empty($st['draft']['address']) && empty($st['cart']) && empty($st['pending']) && empty($st['handed_off'])) $st['stall'] = (int)($st['stall'] ?? 0) + 1; else $st['stall'] = 0;
+    unset($st['mem'], $st['saved'], $st['coll'], $st['stall_reason']);
     $m = $st['meta'] ?? [];
     unset($st['lang_override']);
     if (!empty($m['lang'])) { // learn the customer's style: after 3+ messages mostly one of bangla/english/banglish, remember it as the preference
