@@ -54,6 +54,14 @@ class ServiceBalances {
         if (empty($j['exp'])) return ['ok' => true, 'balance' => null, 'expires' => null, 'text' => 'Token is set; it has no expiry date'];
         return ['ok' => true, 'balance' => null, 'expires' => gmdate('Y-m-d', (int)$j['exp']), 'text' => 'Expiry read from the token'];
       }
+      if ($code === 'claude') { // 4 Dec 2026: the Claude key for the AI chat expired on 30 Nov and nobody saw it for 4 days. Listing the models costs nothing and proves the key is accepted.
+        $k = trim((string)Sms::secret('ai_key'));
+        if ($k === '') return ['ok' => false, 'balance' => null, 'expires' => null, 'text' => 'API key not set (AI Chat settings)'];
+        $r = Http::timeout(15)->withHeaders(['x-api-key' => $k, 'anthropic-version' => '2023-06-01'])->acceptJson()->get('https://api.anthropic.com/v1/models', ['limit' => 1]);
+        if ($r->status() === 401 || $r->status() === 403) return ['ok' => false, 'balance' => null, 'expires' => null, 'text' => 'Claude did not accept the key (HTTP ' . $r->status() . '): expired, deleted or disabled. Make a new key and save it in AI Chat settings.'];
+        if (!$r->ok()) return ['ok' => false, 'balance' => null, 'expires' => null, 'text' => 'No readable answer (HTTP ' . $r->status() . ')'];
+        return ['ok' => true, 'balance' => null, 'expires' => null, 'text' => 'Key accepted by Claude. Its expiry date cannot be read: type it here if the key is not set to Never.'];
+      }
       if ($code === 'elevenlabs') {
         $k = Sms::secret('vchat_eleven_key') ?: Sms::secret('vc_tts_key');
         if (!$k) return ['ok' => false, 'balance' => null, 'expires' => null, 'text' => 'API key not set'];
@@ -124,10 +132,20 @@ class ServiceBalances {
   /** Alert in the Issues Center, once per service per day per kind of problem. */
   public static function alertFor(object $r): void {
     [$s, $label, $days] = self::state($r); $d = date('Ymd');
+    // 4 Dec 2026: alerts were raised once per day but never closed, so 9 old 'balance empty' alerts stayed open after the balance came back.
+    // Close every open alert of this service except today's alert for the problem it has right now.
+    try {
+      if (Schema::hasTable('deploy_issues')) foreach (['low' => 'svc_low_', 'expired' => 'svc_exp_', 'soon' => 'svc_soon_', 'ok' => 'svc_run_', 'failed' => 'svc_fail_'] as $st => $pre) {
+        $pre .= $r->id . '_'; $q = DB::table('deploy_issues')->whereIn('status', ['open', 'investigating'])->where('fingerprint', 'like', $pre . '%');
+        if ($st === $s) $q->where('fingerprint', '!=', $pre . $d);
+        $q->update(['status' => 'resolved', 'resolved_at' => now(), 'resolved_by' => 'System (auto): no longer true or replaced by today\'s alert', 'updated_at' => now()]);
+      }
+    } catch (\Throwable $e) {}
     $bal = $r->balance !== null ? number_format((float)$r->balance, 2) . ' ' . $r->unit : 'unknown';
     try {
       if ($s === 'low') DeployHealth::raise('svc_low_' . $r->id . '_' . $d, 'high', 'Services', $r->name . ': balance ' . strtolower($label), $r->name . ' has ' . $bal . ($r->low_at !== null ? ' (alert limit ' . number_format((float)$r->low_at, 2) . ')' : '') . '.', 'Balance at or below the limit', 'Recharge ' . $r->name . ', then update the balance on Services and Balances if it is typed in by hand.');
       elseif ($s === 'expired') DeployHealth::raise('svc_exp_' . $r->id . '_' . $d, 'high', 'Services', $r->name . ' has expired', $r->name . ' expired on ' . $r->expires_on . '.', 'Renewal date passed', 'Renew ' . $r->name . ' and update the date on Services and Balances.');
+      elseif ($s === 'failed' && $r->code === 'claude') DeployHealth::raise('svc_fail_' . $r->id . '_' . $d, 'critical', 'Services', 'Claude AI key refused — AI chat is not answering', (string)$r->last_text, 'The Claude API key expired, was deleted or disabled', 'Claude Console-এ নতুন key বানিয়ে /admin/ai-chat-এ বসান।');
       elseif ($s === 'soon') DeployHealth::raise('svc_soon_' . $r->id . '_' . $d, 'medium', 'Services', $r->name . ' renews in ' . $days . ' day(s)', $r->name . ' is due on ' . $r->expires_on . '.', 'Renewal date is near', 'Renew ' . $r->name . ' before ' . $r->expires_on . '.');
       // Runway (26 Nov 2026): even above the alert limit, warn when the real daily use (from the saved readings, nothing guessed) will empty the balance within the reminder days.
       elseif ($s === 'ok' && $r->balance !== null && $r->kind === 'auto' && !in_array($r->code, ['bdcourier', 'smartpos'], true)) { // fraud-check quotas reset daily, so a runway makes no sense for them

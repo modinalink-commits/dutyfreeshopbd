@@ -2070,3 +2070,4 @@ database/migrations/2026_12_04_100000_smoke_seo_refresh.php
 database/migrations/2026_12_04_120000_smoke_seo_refresh_2.php
 database/migrations/2026_12_04_110000_skin_care_title.php
 database/migrations/2026_12_04_130000_about_free_delivery_text.php
+database/migrations/2026_12_04_140000_service_claude_key.php
