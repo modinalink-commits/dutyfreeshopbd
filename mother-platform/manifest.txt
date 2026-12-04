@@ -2077,3 +2077,4 @@ app/Support/IncompleteCall.php
 app/Console/Commands/IncompleteCallRun.php
 database/migrations/2026_12_04_160000_incomplete_calls.php
 database/migrations/2026_12_04_190000_chat_message_edit_delete.php
+overlay/public/vp.html

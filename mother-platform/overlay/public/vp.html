@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Screen check</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;color:#0C161F}h1{font-size:20px}td{padding:4px 10px;border-bottom:1px solid #ddd}b{color:#F95505}</style></head><body>
+<h1>Screen check (DutyFreeBD)</h1><p>Take a screenshot of this page and send it.</p><table id="t"></table>
+<script>
+var q=function(m){try{return matchMedia(m).matches}catch(e){return 'err'}},r=[
+['innerWidth x innerHeight',innerWidth+' x '+innerHeight],['documentElement.clientWidth',document.documentElement.clientWidth],
+['screen.width x height',screen.width+' x '+screen.height],['devicePixelRatio',devicePixelRatio],
+['visualViewport width / scale',(window.visualViewport?visualViewport.width+' / '+visualViewport.scale:'-')],
+['max-width:760px',q('(max-width:760px)')],['max-width:1023px',q('(max-width:1023px)')],['min-width:1024px',q('(min-width:1024px)')],['min-width:1400px',q('(min-width:1400px)')],
+['hover:hover',q('(hover:hover)')],['pointer:coarse',q('(pointer:coarse)')],['orientation:portrait',q('(orientation:portrait)')],
+[':has() supported',window.CSS&&CSS.supports?CSS.supports('selector(:has(*))'):'-'],['userAgent',navigator.userAgent]];
+document.getElementById('t').innerHTML=r.map(function(x){return '<tr><td>'+x[0]+'</td><td><b>'+x[1]+'</b></td></tr>'}).join('');
+</script></body></html>
