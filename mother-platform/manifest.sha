@@ -60,7 +60,7 @@ b347b49acb15111b870698ac27cfe4de0b3eda52 resources/views/store/home.blade.php
 94f2cbd77b6dd59f371ed09133bfb9d25c1b53cb resources/views/store/category.blade.php
 af7645d654792c37ea89be23a22894114f2ae85a resources/views/store/product.blade.php
 bb3768d278e3bf05865aa4877098a62d0d5039dc resources/views/store/search.blade.php
-5c5119931bc126cf9415b33585f8e94e03a9c8cf resources/views/store/track.blade.php
+2b6bfb879c290c4599639d799d28d892483b3a65 resources/views/store/track.blade.php
 347bb6ef69d6bd1da1bf7d431a5d70cf1a6ec564 resources/views/store/page.blade.php
 a5227b1226533c10bc7f42353475f76a1cb689dd resources/views/store/missing.blade.php
 5a13aeea91f33190050b875b670d2a2d8c80af62 resources/views/store/checkout.blade.php
@@ -148,8 +148,8 @@ d6641ce6cc68842386afa3fe21a833456f5775b8 app/Support/Html.php
 c717e9d6f73f9a53b2b6819b002f89b7698dc625 resources/views/store/chat_widget.blade.php
 8ef44ec83018599b320f051052bacbfe3df2f254 database/migrations/2026_10_31_000023_chat_read_at.php
 3d66eebc3b7fea5b3bbd5bbfde36548092f2b957 database/migrations/2026_10_31_000024_chat_ai.php
-6a577049fb631d036061802c6ad71a829975447b app/Http/Controllers/AccountController.php
-47e3c3fa4c9d828a50977ce7bee5a184b048e033 resources/views/store/account.blade.php
+7384b0fab9d7b690d1518ed1b43409d08a566cc5 app/Http/Controllers/AccountController.php
+c8f3695dab79df5acc22fc5e08b8189625f097b3 resources/views/store/account.blade.php
 1147963dceb14f2a6979b72f4a6f6072f1dc78f2 resources/views/store/account_auth.blade.php
 9aff5efe579d3d9fecc6d438e6dce4e34ba0ff5c database/migrations/2026_10_31_000025_customer_accounts.php
 c856b90dd7be595debfc6012cdc5874762ec3adb app/Support/Img.php

@@ -307,7 +307,6 @@ class AccountController extends StoreController {
     $c = $this->me($r); if (!$c) return redirect('/account/login'.($r->path() !== 'account' ? '?next=/'.$r->path() : ''));
     $tabs = ['dashboard', 'profile', 'orders', 'track', 'addresses', 'wishlist', 'coupons', 'reviews', 'support', 'notifications', 'security', 'refer'];
     if (!in_array($tab, $tabs)) return $this->notFound();
-    if ($tab === 'track') return redirect('/track');
     $all = $this->orders($c)->orderByDesc('id')->get(['id', 'invoice', 'status', 'total', 'shipping', 'discount', 'created_at', 'payment_method', 'pay_status', 'courier', 'consignment_id', 'tracking_code', 'courier_status']);
     $cnt = array_fill_keys(array_keys(self::GROUPS), 0); $spend = 0;
     foreach ($all as $o) { $g = $this->group($o->status); $cnt[$g]++; if (!in_array($g, ['Cancelled', 'Returned'])) $spend += (float)$o->total; }
@@ -320,6 +319,11 @@ class AccountController extends StoreController {
       $d['wishN'] = DB::table('customer_wishlist')->where('customer_id', $c->id)->count(); $d['addrN'] = DB::table('customer_addresses')->where('customer_id', $c->id)->count();
       $d['couponN'] = $this->publicCoupons($c)->count();
       $d['chatN'] = DB::table('chat_threads')->where(fn($q) => $c->phone ? $q->where('customer_id', $c->id)->orWhere('phone', $c->phone) : $q->where('customer_id', $c->id))->where('channel', 'web')->count();
+    }
+    if ($tab === 'track') {
+      $act = $all->filter(fn($o) => !in_array($this->group($o->status), ['Delivered', 'Cancelled', 'Returned']))->take(10)->values();
+      $d['list'] = $act; $d['items'] = $this->thumbs($act->pluck('id')->all());
+      $d['stepMap'] = ['Approved'=>1,'Scheduled'=>1,'WFP'=>1,'Packaging'=>2,'Shipment'=>3,'Late Delivery'=>3,'Partial Delivered'=>4,'Delivered'=>4];
     }
     if ($tab === 'orders') {
       if ($arg) return $this->orderDetail($c, $arg, $d);

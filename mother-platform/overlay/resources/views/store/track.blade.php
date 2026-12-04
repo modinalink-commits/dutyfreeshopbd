@@ -1,5 +1,6 @@
 @extends('store.layout')
 @section('main')
+@if(strlen((string)request()->cookie('dfa')) >= 30)<div style="max-width:926px;margin:12px auto 0;padding:0 12px;font-size:13px"><a href="/account/track" style="color:#F95505;font-weight:700">← My Account / My Orders-এ ফিরে যান</a></div>@endif
 @php
   $steps = ['Placed','Confirmed','Packed','On the way','Delivered'];
   $map = ['Approved'=>1,'Scheduled'=>1,'WFP'=>1,'Packaging'=>2,'Shipment'=>3,'Late Delivery'=>3,'Partial Delivered'=>4,'Delivered'=>4];

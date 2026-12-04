@@ -66,7 +66,7 @@ table.t.rs thead{display:none}table.t.rs,table.t.rs tbody,table.t.rs tr,table.t.
 </style>
 <div class="w"><div class="ac">
 <aside class="acs"><div class="acp"><div class="av">{{ mb_strtoupper(mb_substr($c->name, 0, 1)) }}</div><div><b>{{ $c->name }}</b><small>{{ $c->phone ? $c->phone.' · ' : '' }}{{ $cid }}</small><span class="cb" style="background:{{ $catc[0] }};color:{{ $catc[1] }}">{{ $cat }} Customer</span>@if(!empty($tier))<span class="cb" style="background:#FEF3C7;color:#B45309;margin-left:4px">{{ \App\Support\OrderDiscount::starText($tier['stars']) }} {{ $tier['name'] }}</span>@endif</div></div>
-<div class="navs">@foreach($nav as [$k,$l,$ic])<a class="i {{ $tab===$k ? 'on' : '' }}" href="{{ $k==='track' ? '/track' : '/account'.($k==='dashboard' ? '' : '/'.$k) }}"><span>{{ $ic }}</span>{{ $l }}</a>@endforeach<a class="i" href="/account/logout"><span>⎋</span>Logout</a></div></aside>
+<div class="navs">@foreach($nav as [$k,$l,$ic])<a class="i {{ $tab===$k ? 'on' : '' }}" href="{{ '/account'.($k==='dashboard' ? '' : '/'.$k) }}"><span>{{ $ic }}</span>{{ $l }}</a>@endforeach<a class="i" href="/account/logout"><span>⎋</span>Logout</a></div></aside>
 <div class="acm">
 
 @if($tab==='dashboard')
@@ -115,6 +115,17 @@ if(!sup()){pt.textContent='Not supported'}else{navigator.serviceWorker.ready.the
 <div style="margin-top:14px"><button class="b1 p" style="padding:10px 22px;font-size:14px">Save Changes</button></div><div class="msg" id="pm"></div></form></div>
 @endif
 
+@if($tab==='track')
+<div class="bx"><h2>Track Order</h2>
+<form action="/account/orders" method="get" style="display:flex;gap:8px;margin-bottom:14px"><input name="q" placeholder="Order ID (Invoice) দিয়ে খুঁজুন" style="flex:1;border:1.25px solid #E5E7EB;border-radius:10px;padding:10px 12px;font-size:14px"><button class="b1 p">Search</button></form>
+@if($list->isEmpty())<p style="color:#6B7280;font-size:13.5px">এখন কোনো চলমান অর্ডার নেই। সব অর্ডার দেখতে <a href="/account/orders" style="color:#F95505;font-weight:700">My Orders</a>।</p>@else
+@php $stp=['Placed','Confirmed','Packed','On the way','Delivered']; @endphp
+@foreach($list as $o)@php $at=$stepMap[$o->status] ?? 0; @endphp
+<div style="border:1px solid #E5E7EB;border-radius:12px;padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px"><b>{{ $o->invoice }}</b><span style="color:#6B7280">{{ $dt($o->created_at)->format('d M Y') }} · {{ $tk($o->total) }}</span></div>
+<div style="display:flex;margin-top:10px;font-size:11px;text-align:center">@foreach($stp as $i=>$n)<div style="flex:1;color:{{ $i<=$at ? '#F95505' : '#9CA3AF' }};font-weight:700"><div style="height:6px;border-radius:3px;background:{{ $i<=$at ? '#F95505' : '#E5E7EB' }};margin:0 2px 5px"></div>{{ $n }}</div>@endforeach</div>
+<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><a class="b1" href="/account/orders/{{ $o->invoice }}">বিস্তারিত</a><a class="b1" href="/track?invoice={{ $o->invoice }}">📍 কুরিয়ার ট্র্যাকিং</a></div></div>
+@endforeach @endif</div>
+@endif
 @if($tab==='orders' && !isset($oi))
 <div class="bx"><h2>My Orders</h2>
 <form action="/account/orders" method="get" style="display:flex;gap:8px;margin-bottom:12px"><input type="hidden" name="status" value="{{ $f }}"><input name="q" value="{{ $q }}" placeholder="Order ID বা Product Name দিয়ে খুঁজুন" style="flex:1;border:1.25px solid #E5E7EB;border-radius:10px;padding:10px 12px;font-size:14px"><button class="b1 p">Search</button></form>
