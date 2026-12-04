@@ -28,6 +28,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::post('/upload-image', [\App\Http\Controllers\UploadController::class,'image']);
   Route::get('/deploy', [\App\Http\Controllers\DeployController::class,'index']);
   Route::get('/deploy/status', [\App\Http\Controllers\DeployController::class,'status']);
+  Route::get('/live-stream/diag', [\App\Http\Controllers\LiveStreamController::class,'diag'])->middleware('throttle:10,1');
   Route::post('/deploy', [\App\Http\Controllers\DeployController::class,'run']);
   Route::post('/deploy/task', [\App\Http\Controllers\DeployController::class,'taskSave']);
   Route::post('/deploy/health', [\App\Http\Controllers\DeployController::class,'healthRun']);
