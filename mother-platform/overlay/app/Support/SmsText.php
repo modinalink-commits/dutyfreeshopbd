@@ -14,7 +14,7 @@ class SmsText {
   public static function help(): string { return 'সহায়তা: ' . Biz::hotline(); }
   private static function pay(?string $s): string {
     $s = trim((string)$s); if ($s === '') return 'ক্যাশ অন ডেলিভারি';
-    $m = ['cash on delivery' => 'ক্যাশ অন ডেলিভারি', 'paid' => 'পরিশোধিত', 'partial paid' => 'আংশিক পরিশোধ', 'partially paid' => 'আংশিক পরিশোধ', 'verification pending' => 'পেমেন্ট যাচাই চলছে', 'unpaid' => 'ক্যাশ অন ডেলিভারি'];
+    $m = ['cash on delivery' => 'ক্যাশ অন ডেলিভারি', 'paid' => 'পরিশোধিত', 'verified' => 'পরিশোধিত', 'partial paid' => 'আংশিক পরিশোধ', 'partially paid' => 'আংশিক পরিশোধ', 'verification pending' => 'পেমেন্ট যাচাই চলছে', 'unpaid' => 'ক্যাশ অন ডেলিভারি'];
     return $m[strtolower($s)] ?? '';
   }
 
@@ -25,8 +25,8 @@ class SmsText {
       . ' কল করে নিশ্চিত করব। ' . self::track($o->invoice) . ' ' . self::help();
   }
   public static function orderApproved(object $o): string {
-    $p = self::pay($o->pay_status ?? '');
-    return self::BRAND . ' আপনার অর্ডার ' . Inv::show($o->invoice) . ' নিশ্চিত হয়েছে। মোট ' . self::tk($o->total) . ($p !== '' ? ' (' . $p . ')' : '') . '। ট্র্যাক: ' . self::track($o->invoice);
+    $p = PaymentSettle::codNote($o);
+    return self::BRAND . ' আপনার অর্ডার ' . Inv::show($o->invoice) . ' নিশ্চিত হয়েছে। মোট ' . self::tk($o->total) . ' (' . $p . ')' . '। ট্র্যাক: ' . self::track($o->invoice);
   }
   const CANCEL_WHY = [
     'it was cancelled at your request' => 'আপনার অনুরোধে',

@@ -130,7 +130,7 @@ class AnalyticsController extends Controller {
       'low-stock','out-of-stock' => [['Products', $n, $N], ['Units left', $sum('stock'), $N], ['Cost to restock (1 unit each)', $sum('cost'), $M]],
       'purchase-report' => [['Purchases', $n, $N], ['Total', $sum('total'), $M], ['Paid', $sum('paid'), $M], ['Due', $sum('due'), $M]],
       'supplier-report' => [['Suppliers', $n, $N], ['Total purchased', $sum('total'), $M], ['Paid', $sum('paid'), $M], ['Due', $sum('due'), $M]],
-      'new-returning' => [['New customers', $sum('new_customers'), $N], ['Returning orders', $sum('returning_orders'), $N], ['Orders', $sum('orders'), $N], ['New share', $rate($sum('new_customers'), $sum('orders')), $P]],
+      'new-returning' => [['New customers', $sum('new_customers'), $N], ['New: delivered', $sum('new_delivered'), $N], ['New: returned', $sum('new_returned'), $N], ['Returning orders', $sum('returning_orders'), $N], ['Orders', $sum('orders'), $N], ['New share', $rate($sum('new_customers'), $sum('orders')), $P]],
       'repeat-rate' => [['Customers (all months)', $sum('customers'), $N], ['Repeat customers', $sum('repeat'), $N], ['Repeat rate', $rate($sum('repeat'), $sum('customers')), $P]],
       'top-viewed' => [['Total views', $sum('views'), $N], ['Unique visitors', $sum('uniq'), $N], ['Add to cart', $sum('cart'), $N], ['Orders', $sum('orders'), $N], ['Mobile share', $rate($sum('mobile'), $sum('views')), $P], ['High interest / low conversion', $cnt('status', 'High Interest / Low Conversion'), $N]],
       'top-customers' => [['Customers', $n, $N], ['VIP', $cnt('category', 'VIP'), $N], ['High risk', $cnt('risk', 'High'), $N], ['Total spend', $sum('spend'), $M]],

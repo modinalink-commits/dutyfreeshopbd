@@ -616,9 +616,11 @@ class Chat {
       } catch (\Throwable $e) { report($e); }
     }
   }
+  /** Owner 30 Nov 2026: answered chat + customer silent for 2 hours -> Closed. Setting ai_close_answered_hours (Chat settings); not set = 2; 0 = off. */
+  public static function answeredCloseHours(): int { $v = Sms::secret('ai_close_answered_hours'); return ($v === null || $v === '') ? 2 : max(0, (int)$v); }
   public static function closeAnsweredTick(): void {
     try { self::closeConfirmedTick(); } catch (\Throwable $e) { report($e); }
-    $h = (int)(Sms::secret('ai_close_answered_hours') ?: 0);
+    $h = self::answeredCloseHours();
     if ($h < 1 || Sms::secret('ai_auto_close') === '0') return;
     if (!\Illuminate\Support\Facades\Cache::add('chat.closeanswered.tick', 1, 600)) return; // at most every 10 minutes
     [$n] = self::closeAnswered(min(72, $h), false, 'Automatic');
@@ -790,7 +792,14 @@ class Chat {
     $tok = self::pageTok($ch, $ref); if (!$tok) return [];
     try {
       $r = Http::timeout(4)->get(self::API.'/'.$id, ['fields'=>$ch === 'instagram' ? 'name,username,profile_pic' : 'name,first_name,last_name,profile_pic', 'access_token'=>$tok]);
-      if (!$r->ok()) { try { $er = $r->json('error') ?: []; \Log::warning('chat.profile.failed', ['ch'=>$ch, 'http'=>$r->status(), 'code'=>$er['code'] ?? null, 'sub'=>$er['error_subcode'] ?? null, 'msg'=>mb_substr((string)($er['message'] ?? ''), 0, 200), 'page_ref'=>$ref]); } catch (\Throwable $e) {} return []; }
+      if (!$r->ok()) { try { $er = $r->json('error') ?: []; \Log::warning('chat.profile.failed', ['ch'=>$ch, 'http'=>$r->status(), 'code'=>$er['code'] ?? null, 'sub'=>$er['error_subcode'] ?? null, 'msg'=>mb_substr((string)($er['message'] ?? ''), 0, 200), 'page_ref'=>$ref]); } catch (\Throwable $e) {}
+        // Meta refuses the direct profile read (code 100 / subcode 33) for many Messenger / Instagram users, but the Page's own conversation list still names the participant: read the name from there (30 Nov 2026).
+        try {
+          $c = Http::timeout(5)->get(self::API.'/me/conversations', ['platform'=>$ch === 'instagram' ? 'instagram' : 'messenger', 'user_id'=>$id, 'fields'=>'participants{name,username,id}', 'limit'=>1, 'access_token'=>$tok]);
+          if ($c->ok()) { foreach ((array)($c->json('data.0.participants.data') ?? []) as $pt) { if ((string)($pt['id'] ?? '') === (string)$id && (!empty($pt['name']) || !empty($pt['username']))) { \Log::info('chat.profile.via_conversation', ['ch'=>$ch]); return ['name'=>$pt['name'] ?? null, 'username'=>$pt['username'] ?? null, 'avatar'=>null]; } } }
+          else { $ce = $c->json('error') ?: []; \Log::warning('chat.profile.conv_failed', ['ch'=>$ch, 'http'=>$c->status(), 'code'=>$ce['code'] ?? null, 'sub'=>$ce['error_subcode'] ?? null, 'msg'=>mb_substr((string)($ce['message'] ?? ''), 0, 200)]); }
+        } catch (\Throwable $e) {}
+        return []; }
       $j = $r->json();
       $n = $j['name'] ?? trim(($j['first_name'] ?? '').' '.($j['last_name'] ?? ''));
       return ['name'=>$n ?: null, 'username'=>$j['username'] ?? null, 'avatar'=>$j['profile_pic'] ?? null];

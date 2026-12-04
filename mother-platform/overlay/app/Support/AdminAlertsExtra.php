@@ -10,12 +10,20 @@ class AdminAlertsExtra
 {
   public static function tick(): void {
     if (!Cache::add('adminalerts.extra.lock', 1, 280)) return;
-    foreach (['staffCancels', 'staffPrices', 'priceSwing', 'jobs', 'disk', 'noConsignment', 'badOrders', 'stockMissing'] as $d) { try { self::$d(); } catch (\Throwable $e) {} }
+    foreach (['staffCancels', 'staffPrices', 'priceSwing', 'jobs', 'disk', 'noConsignment', 'badOrders', 'stockMissing', 'docExpiry'] as $d) { try { self::$d(); } catch (\Throwable $e) {} }
     if (Cache::add('adminalerts.extra.slow', 1, 1750)) foreach (['belowFloor', 'purchaseJump'] as $d) { try { self::$d(); } catch (\Throwable $e) {} }
   }
 
   private static function set(bool $bad, string $fp, string $sev, string $svc, string $title, string $desc, string $cause, string $action, string $why): void {
     if ($bad) DeployHealth::raise($fp, $sev, $svc, $title, $desc, $cause, $action); else DeployHealth::resolve($fp, 'System (' . $why . ')');
+  }
+
+  /** A company paper (licence, TIN, VAT…) expires within 30 days or has expired. */
+  private static function docExpiry(): void {
+    if (!Schema::hasTable('compliance_documents')) return;
+    $r = DB::table('compliance_documents')->where('status', 'active')->whereNotNull('expires_on')->where('expires_on', '<=', now()->addDays(30)->toDateString())->orderBy('expires_on')->get(['name', 'expires_on']);
+    $first = $r->first();
+    self::set($r->count() > 0, 'doc_expiry', 'high', 'Compliance', 'Company document expiring', $first ? $r->count() . ' document(s) expire within 30 days or are expired, first: ' . $first->name . ' (' . $first->expires_on . ').' : '', 'A licence or certificate is close to its expiry date.', 'Open Live Office → Legal & Compliance and renew the document.', 'no document is near expiry');
   }
 
   /** One staff member cancelled 5+ orders in the last hour. */

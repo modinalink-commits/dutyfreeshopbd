@@ -342,7 +342,12 @@ class AdminController extends Controller {
       $mv = 0.0; $pv = 0.0;
       foreach ($ops as $p) { if ($p->status !== 'verified') continue; if (stripos((string)$p->method, 'pathao') !== false) $pv += (float)$p->amount; else $mv += (float)$p->amount; }
       $courier = $o->collected_amount !== null ? (float)$o->collected_amount : $pv;
-      if ($ret > 0 || $mv > 0 || $courier > 0) $recon = ['gross' => $gross, 'ret' => $ret, 'lines' => $retLines, 'recv' => $recv, 'mv' => $mv, 'courier' => $courier, 'diff' => round($recv - $mv - $courier, 2)];
+      $adj = 0.0; $adjLines = []; $pastBack = []; // earlier-order goods returned with this parcel and adjusted against this order's dues / goods of this order that came back later
+      try { if (\App\Support\PastReturn::ready()) {
+        foreach (DB::table('order_past_returns')->where('status', 'received')->where('settle_status', 'adjusted')->where('settle_order_id', $id)->get() as $pr) { $adj += (float)$pr->settle_amount; $adjLines[] = (string)$pr->product_name.' × '.((int)$pr->packets > 0 ? (int)$pr->packets.' packet' : (int)$pr->cartons.' unit').' · '.\App\Support\Inv::show((string)DB::table('orders')->where('id', $pr->source_order_id)->value('invoice')); }
+        foreach (DB::table('order_past_returns')->where('status', 'received')->where('source_order_id', $id)->get() as $pr) $pastBack[] = (string)$pr->product_name.' · ৳'.number_format((float)$pr->refund_value, 2).' · '.($pr->settle_status === 'adjusted' ? 'adjusted' : ($pr->settle_status === 'refunded' ? 'refunded' : ($pr->settle_status === 'none' ? 'no money due' : 'settlement pending')));
+      } } catch (\Throwable $e) {}
+      if ($ret > 0 || $mv > 0 || $courier > 0 || $adj > 0) $recon = ['gross' => $gross, 'ret' => $ret, 'lines' => $retLines, 'recv' => $recv, 'mv' => $mv, 'courier' => $courier, 'adj' => $adj, 'adjLines' => $adjLines, 'pastBack' => $pastBack, 'diff' => round($recv - $mv - $courier - $adj, 2)];
     } catch (\Throwable $e) { $recon = null; }
     try { return response(view('order_show', compact('o','items','logs','ci','comments','prints','ops','recon'))->render()); } catch (\Throwable $e) { report($e); return response('Order page error: ' . mb_substr($e->getMessage(), 0, 400) . ' @ ' . basename($e->getFile()) . ':' . $e->getLine(), 500); } // staff-only page: show the real cause instead of a blank 500
   }

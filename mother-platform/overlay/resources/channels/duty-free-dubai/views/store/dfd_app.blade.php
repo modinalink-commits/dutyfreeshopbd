@@ -9,6 +9,7 @@
     $C = []; $P = []; $T = [];
     foreach ($rows as $p) {
       $top = $cats[$p->category_id] ?? null; if (!$top) continue;
+      \App\Support\ChannelScope::adjust($p); // 30 Nov 2026: show the channel's own price rule here too, so the store price equals the checkout price (checkout already applied it: 1,208 shown vs 1,268 quoted)
       $sub = trim((string)($p->sub ?? ''));
       $cid = $sub !== '' ? (string)\App\Support\Slugs::subSlug($sub) : (string)$top->slug; if ($cid === '') $cid = (string)$top->slug;
       $cname = $sub !== '' ? $sub : (string)$top->name;
@@ -42,15 +43,63 @@
     return json_encode(['c' => $C, 'p' => $P, 't' => $T], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
   });
   $homeTitle = trim((string)($ch->cfg['home_title'] ?? '')) ?: 'Duty Free Dubai';
+  if (mb_stripos($homeTitle, 'Duty Free Dubai') === false) $homeTitle .= ' | Duty Free Dubai'; // SEO (1 Dec 2026): the brand always appears in the home title
+  // SEO (owner 1 Dec 2026, paid ads not possible so organic search is the only channel): the app below is client-rendered (hash routes), so every page also carries real, crawlable HTML:
+  // one H1, an intro, real links to categories and products, plus JSON-LD. The app replaces this block as soon as it starts, visitors see no change.
+  $D = json_decode($json, true) ?: ['c' => [], 'p' => [], 't' => []];
+  $host = rtrim(\App\Support\Domain::main(), '/'); $brand = \App\Support\ChannelScope::brand();
+  $abs = fn($u) => preg_match('#^https?://#i', (string)$u) ? (string)$u : $host . '/' . ltrim((string)$u, '/');
+  $catHref = fn($c) => $host . '/' . $c['top'] . '/' . ($c['id'] !== $c['top'] ? $c['id'] : '');
+  $pg = isset($p) && is_object($p) ? $p : null; $cg = isset($c) && is_object($c) ? $c : null;
+  $kind = $pg ? 'product' : ($cg ? 'category' : 'home');
+  $crumbs = [['Home', $host . '/']]; $list = []; $h1 = $brand; $intro = ''; $ld = [];
+  $org = ['@type' => 'Organization', '@id' => $host . '/#org', 'name' => $brand, 'url' => $host . '/', 'logo' => $abs(\App\Support\ChannelScope::asset('logo/header-light@2x.png'))];
+  if ($kind === 'home') {
+    $h1 = $brand . ' – Original Cigarettes & Vape in Bangladesh';
+    $intro = $brand . ' sells original imported cigarettes, cigars, rolling papers, vape and lighters in Bangladesh. Browse the brands below. Cash on delivery across Bangladesh. Adults 18+ only. Smoking is harmful to health.';
+    $list = array_slice($D['p'], 0, 60);
+    $ld[] = $org + ['@context' => 'https://schema.org'];
+    $ld[] = ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $host . '/#site', 'name' => $brand, 'url' => $host . '/', 'inLanguage' => 'en', 'publisher' => ['@id' => $host . '/#org']];
+  } elseif ($kind === 'category') {
+    $sn = !empty($subSlug) ? (string)($subName ?? '') : '';
+    $h1 = $sn !== '' ? $sn . ' – ' . $cg->name : (string)$cg->name;
+    $crumbs[] = [$cg->name, $host . '/' . $cg->slug . '/']; if ($sn !== '') $crumbs[] = [$sn, $host . '/' . $cg->slug . '/' . $subSlug];
+    $intro = ($sn !== '' ? $sn : $cg->name) . ' – original imported products at ' . $brand . '. Cash on delivery across Bangladesh. Adults 18+ only.';
+    $list = array_values(array_filter($D['p'], fn($x) => !empty($subSlug) ? $x['category'] === (string)$subSlug : $x['top'] === (string)$cg->slug)); $list = array_slice($list, 0, 80);
+  } else {
+    $row = null; foreach ($D['p'] as $x) { if ((int)$x['id'] === (int)$pg->id) { $row = $x; break; } }
+    $h1 = $pg->name;
+    foreach ($D['c'] as $cc) { if ($row && $cc['id'] === $row['category']) { $crumbs[] = [$cc['name'], $catHref($cc)]; break; } }
+    $crumbs[] = [$pg->name, $abs($row['url'] ?? ($canon ?? ''))];
+    $price = $row['price'] ?? (int)round((float)$pg->price); $ok = $row ? ($row['stock'] > 0) : true;
+    $img = (string)($pg->image ?? ''); $img = $img !== '' ? $abs($img) : $abs('/og.png');
+    $intro = trim((string)($row['description'] ?? '')) ?: ($pg->name . ' – original imported product at ' . $brand . '.');
+    $pd = ['@context' => 'https://schema.org', '@type' => 'Product', 'name' => (string)$pg->name, 'image' => [$img], 'description' => mb_substr($intro, 0, 300), 'url' => $canon ?? $abs($row['url'] ?? ''), 'brand' => ['@type' => 'Brand', 'name' => (string)(($brandName ?? '') ?: $brand)]];
+    if (!empty($pg->sku)) $pd['sku'] = (string)$pg->sku;
+    if ($price > 0) $pd['offers'] = ['@type' => 'Offer', 'priceCurrency' => 'BDT', 'price' => (string)$price, 'availability' => 'https://schema.org/' . ($ok ? 'InStock' : 'OutOfStock'), 'url' => $canon ?? $abs($row['url'] ?? ''), 'seller' => ['@id' => $host . '/#org']];
+    $ld[] = $pd;
+  }
+  if ($kind !== 'home') {
+    $ld[] = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn($i, $b) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $b[0], 'item' => $b[1]], array_keys($crumbs), $crumbs)];
+  }
+  if ($kind !== 'product' && $list) $ld[] = ['@context' => 'https://schema.org', '@type' => 'ItemList', 'itemListElement' => array_map(fn($i, $x) => ['@type' => 'ListItem', 'position' => $i + 1, 'url' => $abs($x['url']), 'name' => $x['name']], array_keys($list), $list)];
+  $seoDesc = ($kind !== 'home' ? ($desc ?? null) : null) ?? ($kind === 'home' ? ('Buy original imported cigarettes, cigars, rolling papers, vape and lighters in Bangladesh at ' . $brand . '. Cash on delivery. Adults 18+ only.') : mb_substr($intro, 0, 158));
+  $seoTitle = $kind === 'home' ? $homeTitle : ($title ?? $homeTitle);
+  $seoUrl = $canon ?? ($host . '/');
+  $ogImg = $kind === 'product' ? $img : $abs(\App\Support\ChannelScope::asset('logo/header-light@2x.png'));
 @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ $title ?? $homeTitle }}</title>
-@if(!empty($desc))<meta name="description" content="{{ $desc }}">@endif
-@if(!empty($canon))<link rel="canonical" href="{{ $canon }}">@endif
+<title>{{ $seoTitle }}</title>
+<meta name="description" content="{{ $seoDesc }}">
+<link rel="canonical" href="{{ $seoUrl }}">
+<meta property="og:site_name" content="{{ $brand }}"><meta property="og:type" content="{{ $kind === 'product' ? 'product' : 'website' }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDesc }}"><meta property="og:url" content="{{ $seoUrl }}"><meta property="og:image" content="{{ $ogImg }}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{{ $seoTitle }}"><meta name="twitter:description" content="{{ $seoDesc }}"><meta name="twitter:image" content="{{ $ogImg }}">
+@foreach($ld as $__j)<script type="application/ld+json">{!! json_encode($__j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
+@endforeach
 <meta name="robots" content="{{ $robots ?? (!empty($noindex) ? 'noindex,follow' : 'index,follow,max-image-preview:large') }}">
 <meta name="theme-color" content="#c9000b">
 <link rel="icon" href="{{ $A('logo/favicon-32x32.png') }}" sizes="32x32" type="image/png">
@@ -77,7 +126,20 @@
     <nav class="mnav" aria-label="Main (mobile)"><a href="#/" data-nav="/">Home</a><a href="#/store" data-nav="/store">Store</a><a href="#/cart" data-nav="/cart">Cart</a><a href="#/account" data-nav="/account">My Account</a></nav>
   </div>
 </header>
-<main class="wrap page" id="app" aria-live="off"></main>
+<main class="wrap page" id="app" aria-live="off">
+  <article data-ssr>
+    @if(count($crumbs) > 1)<nav aria-label="Breadcrumb">@foreach($crumbs as $__i => $__b)@if($__i)<span> › </span>@endif<a href="{{ $__b[1] }}">{{ $__b[0] }}</a>@endforeach</nav>@endif
+    <h1>{{ $h1 }}</h1>
+    <p>{{ $intro }}</p>
+    @if($kind === 'product' && !empty($price))<p><strong>BDT {{ number_format($price) }}</strong> · {{ $ok ? 'In stock' : 'Out of stock' }}</p>@endif
+    @if($kind !== 'product')
+    <h2>Brands and categories</h2>
+    <ul>@foreach($D['c'] as $__c)<li><a href="{{ $catHref($__c) }}">{{ $__c['name'] }}</a></li>@endforeach</ul>
+    @if($list)<h2>{{ $kind === 'home' ? 'Popular products' : 'Products' }}</h2>
+    <ul>@foreach($list as $__x)<li><a href="{{ $abs($__x['url']) }}">{{ $__x['name'] }}</a>@if($__x['price'] > 0) – BDT {{ number_format($__x['price']) }}@endif</li>@endforeach</ul>@endif
+    @endif
+  </article>
+</main>
 <footer class="wrap"><img class="flogo" src="{{ $A('logo/footer-light@2x.png') }}" alt="Duty Free Dubai" width="320" height="86"><p>&copy; {{ date('Y') }} Duty Free Dubai. Smoking is harmful to health. Not sold to anyone under 18.</p></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="cart" aria-labelledby="cart-t">

@@ -23,6 +23,8 @@ class PaymentSettle {
     foreach ($ids as $id) if (self::apply((int)$id, 'Payment check (automatic)')) $n++;
     // Self-heal: an order whose total changed after the payment was verified can keep an old 'Partially Paid' label although paid >= total. Re-derive it from the ledger (logged once, only when it changes).
     try { foreach (DB::table('orders')->where('payment_status', 'Partially Paid')->where('total', '>', 0)->whereRaw('paid_total > total - 1')->orderBy('id')->limit(100)->pluck('id') as $id) self::apply((int)$id, 'Payment status re-check (order total changed)'); } catch (\Throwable $e) { report($e); }
+    // Same self-heal the other way: staff changed the products/total AFTER the payment was verified, so the order still says 'Paid' although the ledger no longer covers the total (order 109275: paid 9,507 of 10,258). Re-derive it so the list, the invoice and the courier all show the real due.
+    try { foreach (DB::table('orders')->where('payment_status', 'Paid')->where('paid_total', '>', 0)->whereRaw('paid_total < total - 1')->whereIn('status', ['New', 'Pending', 'WFP', 'Assign', 'AI Order', 'Scheduled', 'Approved', 'Packaging'])->orderBy('id')->limit(100)->pluck('id') as $id) self::apply((int)$id, 'Payment status re-check (order total changed)'); } catch (\Throwable $e) { report($e); }
     return $n;
   }
 
@@ -60,6 +62,21 @@ class PaymentSettle {
     $paid = (float)DB::table('order_payments')->where('order_id', $o->id)->where('status', 'verified')->sum('amount');
     if ($paid <= 0 && ($o->pay_status ?? null) === 'Verified') { $m = strtolower((string)($o->payment_method ?? '')); if (!str_contains($m, 'cash') && !str_contains($m, 'cod')) $paid = (float)(($o->pay_amount ?? 0) ?: $total); }
     return max(round($total - $paid, 2), 0.0);
+  }
+  /** Owner 3 Dec 2026: customer messages must show what is still to be collected. Paid in full -> COD ৳0 (never "due"); part paid -> the remaining COD; unpaid -> COD = total. Same numbers as the courier booking. */
+  public static function codNote(object $o): string {
+    try {
+      $total = (float)$o->total; $cod = self::cod($o); $n = fn($v) => number_format($v, $v == floor($v) ? 0 : 2, '.', ',');
+      if ($total > 0 && $cod <= 0) return 'পরিশোধিত · COD ৳0';
+      if ($cod < $total) return 'আংশিক পরিশোধ · COD ৳' . $n($cod);
+      return 'Cash on Delivery · COD ৳' . $n($cod);
+    } catch (\Throwable $e) { return trim((string)($o->payment_method ?? '')) ?: 'Cash on Delivery'; }
+  }
+  /** Total as shown in a message: "1,250" when nothing is prepaid, "1,250 (পরিশোধিত · COD ৳0)" when paid or part paid. */
+  public static function totalWithCod(object $o): string {
+    $t = number_format((float)$o->total, 0, '.', ',');
+    try { if (self::cod($o) < (float)$o->total) return $t . ' (' . self::codNote($o) . ')'; } catch (\Throwable $e) {}
+    return $t;
   }
   /** Online (ShurjoPay) and old-style order-level verifications have no ledger row. Make one, once, so Paid is always computed from real records. */
   private static function ledgerFromOrder(object $o): void {

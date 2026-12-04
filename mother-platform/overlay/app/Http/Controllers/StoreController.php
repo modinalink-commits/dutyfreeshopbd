@@ -48,7 +48,7 @@ class StoreController extends Controller {
   public static function url($p): string {
     if (!empty($p->path_slug) && !empty($p->category_id)) {
       $cs = self::rem('store.catslugs', 300, fn() => DB::table('categories')->whereNotNull('slug')->pluck('slug','id')->all())[$p->category_id] ?? null;
-      if ($cs) { $ch = trim((string)($p->sub_sub ?? '')) !== '' ? \App\Support\Slugs::slug($p->sub_sub, 60) : ''; return '/'.$cs.'/'.\App\Support\Slugs::subSlug($p->sub ?? null).($ch !== '' ? '/'.$ch : '').'/'.$p->path_slug; }
+      if ($cs) { $ss = \App\Support\Slugs::cleanSubSub($p->sub_sub ?? null); $ch = $ss !== '' ? \App\Support\Slugs::slug($ss, 60) : ''; return '/'.$cs.'/'.\App\Support\Slugs::subSlug($p->sub ?? null).($ch !== '' ? '/'.$ch : '').'/'.$p->path_slug; }
     }
     return '/p/'.($p->ext_id ?? 'm'.$p->id).'-'.self::slugOf($p->name).'/';
   }
@@ -441,6 +441,11 @@ class StoreController extends Controller {
     }
     $ov = $this->autoSeo($subSlug === null ? $c : $seoNode, $subSlug === null ? 'title' : 'meta_title');
     if ((int)$r->query('page') > 1) unset($ov['canon']); // paginated pages keep their own self canonical
+    if (\App\Support\ChannelScope::cur()) { // sales channel: its own title, description and canonical (never the main site's text or canonical), indexable when the channel is Live
+      $bn = \App\Support\ChannelScope::brand(); $nm = trim((string)($subName ?: $c->name));
+      $ov = ['title' => self::fitTitle($nm . ' – অরিজিনাল, ফ্রি ডেলিভারি', ' | ' . $bn), 'desc' => $nm . ' অরিজিনাল পণ্য, ফ্রি ডেলিভারি ও ক্যাশ অন ডেলিভারি। ' . $bn . '।',
+        'canon' => ((int)$r->query('page') > 1) ? $canon . '?page=' . (int)$r->query('page') : $canon, 'noindex' => (!empty($c->noindex) && !$subName && !\App\Support\ChannelScope::indexable())];
+    }
     return response()->view('store.category', $this->base(array_replace(['c'=>$c, 'subName'=>$subName, 'subSlug'=>$subSlug, 'items'=>$items, 'hasPos'=>$hasPos, 'groups'=>collect($items->items())->groupBy(fn($p) => $p->sub ?: $c->name), 'title'=>$title, 'desc'=>$subName ? $subName.' – original imported products in '.$c->name.' at DutyFree BD. Cash on delivery, nationwide delivery.' : $c->meta_description, 'canon'=>((int)$r->query('page') > 1) ? $canon.'?page='.(int)$r->query('page') : ((!$subName && !empty($c->canonical)) ? $c->canonical : $canon), 'noindex'=>(!empty($c->noindex) && !$subName), 'keywords'=>$c->focus_keyword ?? null, 'ogimg'=>(!empty($c->og_image) ? $c->og_image : null)], $ov)))->header('Cache-Control','public, max-age=120');
   }
   /** Public brand page /brand/{slug}: published products of one brand + the brand's own SEO (auto or manual). */
@@ -479,6 +484,7 @@ class StoreController extends Controller {
       'title' => 'Preview: Black Friday on DutyFree Shop', 'desc' => '', 'canon' => url('/black-friday'), 'noindex' => true, 'robots' => 'noindex,nofollow']))->header('X-Robots-Tag', 'noindex, nofollow')->header('Cache-Control', 'no-store');
   }
   public function brand(Request $r, string $slug) {
+    if (\App\Support\ChannelScope::cur()) { foreach ($this->subs() as $cid => $rows) { $cs = $this->cats()->firstWhere('id', $cid); if ($cs) foreach ($rows as $rw) if (\App\Support\Slugs::subSlug($rw->sub) === $slug) return redirect('/' . $cs->slug . '/' . $slug, 301); } return $this->notFound(); } // sales channel (owner 1 Dec 2026): nothing of the main site's brand pages; the channel's own brand-named category page replaces it
     $b = DB::table('brands')->where('slug', $slug)->where('active', true)->first(); if (!$b) return $this->notFound();
     $s = self::set(); $per = max(12, (int)$s['per_page']);
     $q = $this->q()->where('products.brand_id', $b->id);
@@ -488,8 +494,8 @@ class StoreController extends Controller {
     $catIds = $this->q()->where('brand_id', $b->id)->distinct()->pluck('category_id')->all();
     $smoke = DB::table('categories')->get(['id','slug','name'])->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all();
     $onlySmoke = $catIds && !array_diff($catIds, $smoke);
-    $noindex = !empty($b->noindex) || $items->total() === 0;
-    $name = trim($b->name); $site = 'DutyFreeBD';
+    $noindex = (!empty($b->noindex) && !\App\Support\ChannelScope::indexable()) || $items->total() === 0;
+    $name = trim($b->name); $site = \App\Support\ChannelScope::brand('DutyFreeBD');
     $title = trim((string)($b->meta_title ?? '')) ?: "$name Products in Bangladesh | $site";
     $desc = trim((string)($b->meta_description ?? '')) ?: "Explore $name products at $site with product details, current pricing and convenient ordering in Bangladesh.";
     $canon = trim((string)($b->canonical ?? '')) ?: url('/brand/'.$b->slug);
@@ -542,7 +548,7 @@ class StoreController extends Controller {
     $price = (float)$p->price;
     $gallery = DB::table('product_images')->where('product_id',$p->id)->orderBy('position')->orderBy('id')->pluck('path')->all(); if (str_contains((string)$p->image, '/uploads/ai/')) $gallery = []; // owner rule: a product with a clean AI image shows that ONE image only (no old photos with the old background)
     $brandName = null; try { if (!empty($p->brand_id)) $brandName = DB::table('brands')->where('id', $p->brand_id)->value('name'); } catch (\Throwable $e) { $brandName = null; }
-    return response()->view('store.product', $this->base(['brandName'=>$brandName, 'preview'=>$preview, 'gallery'=>$gallery, 'p'=>$p, 'c'=>$c, 'rel'=>$rel, 'reviews'=>$reviews, 'title'=>(mb_strlen((string)$p->meta_title) >= 10 && mb_strlen((string)$p->meta_title) <= 66 ? self::liveSeoPrice((string)$p->meta_title, $price) : self::fitTitle($p->name, ' দাম ৳'.number_format($price).' | DutyFree BD')), 'keywords'=>$p->meta_keywords ?? null, 'desc'=>($p->meta_description ? self::liveSeoPrice((string)$p->meta_description, $price) : $p->name.' – দাম ৳ '.number_format($price).'। অরিজিনাল ইমপোর্টেড পণ্য, অর্ডার করুন, সারা বাংলাদেশে ডেলিভারি। DutyFree BD.'), 'canon'=>($p->canonical ?? null) ?: url(self::url($p)), 'noindex'=>!empty($p->noindex), 'ogimg'=>($p->og_image ?? null) ?: ($p->image ? (preg_match('#^https?://#i', $p->image) ? $p->image : url($p->image)) : url('/og.png'))]))->header('Cache-Control','public, max-age=120');
+    return response()->view('store.product', $this->base(['brandName'=>$brandName, 'preview'=>$preview, 'gallery'=>$gallery, 'p'=>$p, 'c'=>$c, 'rel'=>$rel, 'reviews'=>$reviews, 'title'=>(mb_strlen((string)$p->meta_title) >= 10 && mb_strlen((string)$p->meta_title) <= 66 ? self::liveSeoPrice((string)$p->meta_title, $price) : self::fitTitle($p->name, ' দাম ৳'.number_format($price).' | '.\App\Support\ChannelScope::brand())), 'keywords'=>$p->meta_keywords ?? null, 'desc'=>($p->meta_description ? self::liveSeoPrice((string)$p->meta_description, $price) : $p->name.' – দাম ৳ '.number_format($price).'। অরিজিনাল ইমপোর্টেড পণ্য, অর্ডার করুন, সারা বাংলাদেশে ডেলিভারি। '.\App\Support\ChannelScope::brand().'.'), 'canon'=>(\App\Support\ChannelScope::cur() ? url(self::url($p)) : (($p->canonical ?? null) ?: url(self::url($p)))), 'noindex'=>(!empty($p->noindex) && !\App\Support\ChannelScope::indexable()), 'ogimg'=>($p->og_image ?? null) ?: ($p->image ? (preg_match('#^https?://#i', $p->image) ? $p->image : url($p->image)) : url('/og.png'))]))->header('Cache-Control','public, max-age=120');
   }
   public function search(Request $r) {
     $t = trim(mb_substr((string)$r->q, 0, 80)); $items = collect();
@@ -852,15 +858,17 @@ class StoreController extends Controller {
   private function page($page) {
     if (empty($page->canonical) && request()->isMethod('get') && !str_ends_with(request()->getPathInfo(), '/') && empty($GLOBALS['seo_preview']) && !request()->query('preview')) return redirect(url('/'.$page->slug).'/'.(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301);
     $S = \App\Support\SeoMgr::class; $img = fn($u) => $u ? (str_starts_with($u,'http') ? $u : url($u)) : null;
-    $noidx = !empty($GLOBALS['seo_preview']) || (isset($page->robots_index) && !$page->robots_index) || $S::get('seo_global_index','1') === '0';
+    $noidx = !empty($GLOBALS['seo_preview']) || (isset($page->robots_index) && !$page->robots_index) || $S::get('seo_global_index','1') === '0' || \App\Support\ChannelScope::cur() !== null; // sales channel: the main site's page text is never indexed under the channel domain
     return response()->view('store.page', $this->base(['page'=>$page, 'title'=>isset($page->status) ? $S::effTitle($page) : (($page->meta_title ?: $page->title).' | DutyFree BD'), 'desc'=>(isset($page->status) ? $S::effDesc($page) : $page->meta_description) ?: \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', strip_tags((string)($page->body ?? $page->content ?? '')))), 155, '…') ?: ($page->title.' – DutyFree BD. Original imported products, cash on delivery and nationwide home delivery in Bangladesh.'),
       'canon'=>!empty($page->canonical) ? $page->canonical : url('/'.$page->slug).'/', 'noindex'=>$noidx, 'keywords'=>$page->keywords ?? null, 'ogimg'=>$img($page->og_image ?? $page->featured_image ?? null)]));
   }
   public function blog() {
+    if (\App\Support\ChannelScope::cur()) return $this->notFound(); // sales channel: the main site's blog is not part of it
     $posts = DB::table('posts')->where('active',true)->where(fn($q)=>$q->whereNull('published_at')->orWhere('published_at','<=',now()))->orderByDesc('published_at')->orderByDesc('id')->get();
     return response()->view('store.blog', $this->base(['posts'=>$posts, 'title'=>'Blog | DutyFree BD', 'desc'=>'Guides and articles from DutyFree BD', 'canon'=>url('/blog')]));
   }
   public function post($slug) {
+    if (\App\Support\ChannelScope::cur()) return $this->notFound();
     $p = DB::table('posts')->where('slug',$slug)->where('active',true)->where(fn($q)=>$q->whereNull('published_at')->orWhere('published_at','<=',now()))->first();
     if (!$p) return $this->notFound();
     return response()->view('store.post', $this->base(['p'=>$p, 'title'=>($p->meta_title ?: $p->title).' | DutyFree BD', 'desc'=>$p->meta_description ?: $p->excerpt, 'canon'=>url('/blog/'.$p->slug), 'ogimg'=>$p->featured_image ? (str_starts_with($p->featured_image,'http') ? $p->featured_image : url($p->featured_image)) : null]));
@@ -907,12 +915,13 @@ class StoreController extends Controller {
    */
   /** /llms.txt — a short plain-text map of the public site for AI assistants. Built from live categories and pages (same rules as the sitemap: tobacco/vape stays out), so it never needs editing by hand. */
   public function llms() {
-    $body = Cache::remember('store.llms.v1.' . (Cache::get('store.ver') ?: 0), 3600, function () {
+    $body = Cache::remember('store.llms.v1.' . \App\Support\ChannelScope::key() . (Cache::get('store.ver') ?: 0), 3600, function () {
       $B = \App\Support\Domain::main(); $l = ["# DutyFree BD", "", "> DutyFree BD (dutyfreebd.com) is an online shop in Bangladesh for original imported products: perfume, skin care, cosmetics, chocolate, food and lifestyle items. Cash on delivery across Bangladesh. Prices are in Bangladeshi Taka (BDT).", "", "## Shop categories"];
-      foreach ($this->cats() as $c) { if (self::isSmokeCat($c)) continue; $l[] = '- [' . trim((string)$c->name) . '](' . $B . '/' . $c->slug . '/)'; }
+      if (\App\Support\ChannelScope::cur()) { $bn = \App\Support\ChannelScope::brand(); $l = ["# " . $bn, "", "> " . $bn . " (" . preg_replace('#^https?://#', '', $B) . ") is an online shop in Bangladesh for original imported products in its own categories. Free delivery and cash on delivery. Prices are in Bangladeshi Taka (BDT).", "", "## Shop categories"]; }
+      foreach ($this->cats() as $c) { if (self::isSmokeCat($c) && !\App\Support\ChannelScope::indexable()) continue; $l[] = '- [' . trim((string)$c->name) . '](' . $B . '/' . $c->slug . '/)'; }
       $l[] = ''; $l[] = '## Information pages';
       foreach (DB::table('pages')->where('active', true)->where(fn($q) => $q->whereNull('robots_index')->orWhere('robots_index', true))->orderBy('title')->limit(60)->get(['slug', 'title']) as $pg) $l[] = '- [' . trim((string)$pg->title) . '](' . $B . '/' . $pg->slug . '/)';
-      $l[] = '- [Blog](' . $B . '/blog)'; $l[] = ''; $l[] = '## For crawlers'; $l[] = '- [Sitemap](' . $B . '/sitemap.xml)'; $l[] = '- Product pages show the current price and stock; always read the live page instead of quoting an old price.';
+      if (!\App\Support\ChannelScope::cur()) $l[] = '- [Blog](' . $B . '/blog)'; $l[] = ''; $l[] = '## For crawlers'; $l[] = '- [Sitemap](' . $B . '/sitemap.xml)'; $l[] = '- Product pages show the current price and stock; always read the live page instead of quoting an old price.';
       return implode("\n", $l) . "\n";
     });
     return response($body, 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
@@ -946,12 +955,14 @@ class StoreController extends Controller {
       foreach ($this->cats() as $c) { $o .= $u($ul($c->slug.'/')); }
       foreach ($this->subs() as $cid => $rows) { $cs = $this->cats()->firstWhere('id', $cid); if ($cs) foreach ($rows as $rw) $o .= $u($ul($cs->slug.'/'.\App\Support\Slugs::subSlug($rw->sub))); }
       if (\Illuminate\Support\Facades\Schema::hasTable('category_nodes')) foreach (DB::table('category_nodes as t')->join('category_nodes as s', 's.id', '=', 't.parent_id')->join('categories as c', 'c.id', '=', 't.category_id')->where('t.level', 3)->when(\App\Support\CleanSite::on() && \App\Support\CleanSite::catIds(), fn($qq) => $qq->whereNotIn('c.id', \App\Support\CleanSite::catIds()))->where('t.active', true)->where('s.active', true)->whereExists(fn($q) => $q->select(DB::raw(1))->from('products as p')->whereColumn('p.category_id', 't.category_id')->whereColumn('p.sub', 's.name')->whereColumn('p.sub_sub', 't.name')->where('p.published', true))->select('c.slug as cs', 's.name as sn', 't.name as tn')->get() as $ch) $o .= $u($ul($ch->cs.'/'.\App\Support\Slugs::subSlug($ch->sn).'/'.\App\Support\Slugs::slug($ch->tn, 60)));
-      try { $smk = $this->cats()->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all(); $bq = DB::table('products')->where('published', true)->whereNotNull('brand_id');  \App\Support\CleanSite::apply($bq, 'products.'); $bids = $bq->distinct()->pluck('brand_id')->all(); if ($bids) foreach (DB::table('brands')->whereIn('id', $bids)->where('active', true)->get() as $br) { if (!empty($br->noindex) || trim((string)$br->slug) === '') continue; $o .= $u($ul('/brand/' . $br->slug), $br->logo ?: null, $br->updated_at ?? null); } } catch (\Throwable $e) { report($e); }
+      try { $smk = \App\Support\ChannelScope::indexable() ? [] : $this->cats()->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all(); $bq = DB::table('products')->where('published', true)->whereNotNull('brand_id');  \App\Support\CleanSite::apply($bq, 'products.'); $bids = \App\Support\ChannelScope::cur() ? [] : $bq->distinct()->pluck('brand_id')->all(); if ($bids) foreach (DB::table('brands')->whereIn('id', $bids)->where('active', true)->get() as $br) { if (!empty($br->noindex) || trim((string)$br->slug) === '') continue; $o .= $u($ul('/brand/' . $br->slug), $br->logo ?: null, $br->updated_at ?? null); } } catch (\Throwable $e) { report($e); }
+      if (!\App\Support\ChannelScope::cur()) { // sales channel: the main site's blog, posts and pages are not part of its sitemap
       $o .= $u($ul('/blog'));
       foreach (DB::table('posts')->where('active',true)->get(['slug']) as $bp) $o .= $u($ul('/blog/'.$bp->slug));
       foreach (DB::table('pages')->where('active',true)->where(fn($q)=>$q->whereNull('robots_index')->orWhere('robots_index',true))->get(['slug']) as $pg) $o .= $u($ul($pg->slug.'/'));
+      }
       // only pages that really open: tobacco/vape stays off Google (also when its group_key is empty), and a stock-controlled product at zero stock has no public page (404), so it must not be in the sitemap
-      $smkIds = $this->cats()->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all();
+      $smkIds = \App\Support\ChannelScope::indexable() ? [] : $this->cats()->filter(fn($c) => self::isSmokeCat($c))->pluck('id')->all();
       $pq = \App\Support\StockGuard::listable(DB::table('products')->where('published',true));
       // best sellers (units sold in the last 90 days, not cancelled/incomplete): own sitemap part listed first, so Google meets the pages that matter most before the ~28k others
       $topIds = [];

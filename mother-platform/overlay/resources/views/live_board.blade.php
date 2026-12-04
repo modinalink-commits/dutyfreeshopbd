@@ -235,15 +235,17 @@ function build(nodes){
 // Live trend lines. One real sample per card every second (owner, 23 Nov): the page asks the server for a small "pulse" each second and plots
 // what came back, so a line goes up or down only when the real number does. The speed card plots how long this screen waited for that answer.
 // If the pulse does not answer, the cards fall back to one sample per full refresh (5 s). Google SEO keeps its own daily line.
-const HB={},SPN=60;let rtMs=null,lastSample=0,sampMs=5000,pulseOk=0;
+// Speed card (owner, 30 Nov): the number is the MEDIAN of the last 10 light "pulse" answers only. The heavy full refresh (poll) never feeds it, so the card no longer flips between a light and a heavy request; the line still plots each raw pulse.
+const HB={},SPN=60;let rtMs=null,rtRaw=null,lastSample=0,sampMs=5000,pulseOk=0;const rtH=[];
+function rtMedian(){const s=rtH.slice().sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2)}
 function seed(d){d.kpi.forEach(k=>{if(k.fixed)HB[k.l]=k.h||[];else if(!HB[k.l])HB[k.l]=[]})}
 function sample(d){
-  d.kpi.forEach((k,i)=>{if(k.fixed)return;const h=HB[k.l]||(HB[k.l]=[]);let v=k.v;if(i===0&&rtMs!=null)v=rtMs;
+  d.kpi.forEach((k,i)=>{if(k.fixed)return;const h=HB[k.l]||(HB[k.l]=[]);let v=k.v;if(i===0&&rtRaw!=null)v=rtRaw;
     if(v==null)return;h.push(v);if(h.length>SPN)h.shift()});
   lastSample=performance.now();
 }
 function drawKp(){
-  if(!D)return;if(rtMs!=null&&D.kpi[0]){D.kpi[0].v=rtMs;D.kpi[0].u='ms সাড়া (লাইভ)';D.kpi[0].st=D.kpi[0].st==='dead'?'dead':rtMs>1500?'slow':'ok'}
+  if(!D)return;if(rtMs!=null&&D.kpi[0]){D.kpi[0].v=rtMs;D.kpi[0].u='ms সাড়া (মিডিয়ান)';D.kpi[0].st=D.kpi[0].st==='dead'?'dead':rtMs>1500?'slow':'ok'}
   const kp=$('kp');kp.style.setProperty('--kn',D.kpi.length);if(kp.children.length!==D.kpi.length){kp.innerHTML=D.kpi.map((k,i)=>'<div class="k"><div class="kl"><i></i><span></span></div><div class="kv"><b style="font-weight:inherit"></b><small></small></div><div class="ks"></div><div class="spw"><svg class="sp" id="sp'+i+'" viewBox="0 0 100 22" preserveAspectRatio="none"></svg><i class="sd" id="sd'+i+'" hidden></i></div></div>').join('')}
   D.kpi.forEach((k,i)=>{const e=kp.children[i];e.className='k '+(k.st==='ok'?'':k.st);e.style.cursor=k.href?'pointer':'';e.onclick=k.href?()=>window.open(k.href,'_blank'):null;
     const set=(q,t)=>{const n=e.querySelector(q);if(n.textContent!==t)n.textContent=t};set('.kl span',k.l);set('.kv b',k.v==null?'–':num(k.v));set('.kv small',k.u||'');set('.ks',k.s||'');e.title=k.s||''});voWatch();
@@ -254,7 +256,7 @@ function pulse(){
   if(!D||document.hidden||pulsing)return;pulsing=true;const t0=performance.now();
   fetch('/admin/live-dashboard/pulse',{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',cache:'no-store'})
    .then(r=>{if(!r.ok||r.redirected)throw new Error('pulse');return r.json()})
-   .then(p=>{rtMs=Math.round(performance.now()-t0);pulseOk=Date.now();sampMs=1000;
+   .then(p=>{rtRaw=Math.round(performance.now()-t0);rtH.push(rtRaw);if(rtH.length>10)rtH.shift();rtMs=rtMedian();pulseOk=Date.now();sampMs=1000;
      D.kpi.forEach(k=>{const x=p.k&&p.k[k.l];if(x){if(x.v!=null)k.v=x.v;if(x.s)k.s=x.s;if(x.st)k.st=x.st}});
      (D.sys||[]).forEach(x=>{const y=p.sys&&p.sys[x.k];if(y)x.v=y[0]});// the colour (and the alert in the event list) still comes from the full refresh, so a number hovering on a limit does not flood the list
      sample(D);drawKp();drawVit();$('conn').textContent='লাইভ · প্রতি সেকেন্ডে'})
@@ -370,10 +372,10 @@ function poll(){
   const t0=performance.now();
   fetch('/admin/live-dashboard/status',{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',cache:'no-store'})
    .then(r=>{if(r.status===401||r.status===419||r.redirected)throw new Error('login');if(!r.ok)throw new Error('http '+r.status);return r.json()})
-   .then(d=>{rtMs=Math.round(performance.now()-t0);D=d;got=Date.now();if(fails>2){log('সার্ভারের সঙ্গে সংযোগ ফিরে এসেছে');say('সার্ভারের সঙ্গে সংযোগ ফিরে এসেছে।')};fails=0;if(Date.now()-pulseOk>6000)$('conn').textContent='লাইভ · প্রতি ৫ সেকেন্ডে';$('conn').className='tag';apply(d);first=false})
+   .then(d=>{D=d;got=Date.now();if(fails>2){log('সার্ভারের সঙ্গে সংযোগ ফিরে এসেছে');say('সার্ভারের সঙ্গে সংযোগ ফিরে এসেছে।')};fails=0;if(Date.now()-pulseOk>6000)$('conn').textContent='লাইভ · প্রতি ১০ সেকেন্ডে';$('conn').className='tag';apply(d);first=false})
    .catch(e=>{fails++;const m=e.message==='login'?'লগইন শেষ হয়েছে, আবার লগইন করুন':'সার্ভার থেকে তথ্য আসছে না';$('conn').textContent=m;$('conn').className='tag bad';if(fails===3){log(m,'bad');beep();say(m+'।',true)}render()});
 }
-setInterval(poll,5000);poll();
+setInterval(poll,10000);poll();
 setInterval(()=>{render();const nd=new Date();if(VO.on&&nd.getMinutes()===0&&VO.hr!==nd.getHours()){VO.hr=nd.getHours();const h=nd.getHours()%12||12;delete VO.last['এখন '+h+'টা বাজে।'];say('এখন '+h+'টা বাজে।',true);summary()}$('clock').textContent=bn(nd.toLocaleTimeString('en-GB'));$('today').textContent=nd.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})},1000);
 
 // wires + travelling dots (one dot = one real event seen since the last refresh)

@@ -31,8 +31,8 @@ class OrderWaUpdate {
   public static function params(string $st, object $o): array {
     $name = mb_substr(trim((string)($o->customer_name ?? '')) ?: 'গ্রাহক', 0, 60); $inv = Inv::show($o->invoice); $brand = ContactNotice::brand(OrderWaConfirm::brand());
     if ($st === 'Delivered') return [$name, $inv, $brand];
-    if ($st === 'New') return [$name, $inv, self::items((int)$o->id), number_format((float)$o->total, 0, '.', ',')];
-    return [$name, $inv, self::items((int)$o->id), mb_substr(trim((string)($o->courier ?? '')) ?: 'কুরিয়ার', 0, 40), self::track($o), number_format((float)$o->total, 0, '.', ','), $brand];
+    if ($st === 'New') return [$name, $inv, self::items((int)$o->id), PaymentSettle::totalWithCod($o)];
+    return [$name, $inv, self::items((int)$o->id), mb_substr(trim((string)($o->courier ?? '')) ?: 'কুরিয়ার', 0, 40), self::track($o), PaymentSettle::totalWithCod($o), $brand];
   }
   /** Product names with quantity from the order's own lines, one short line (owner decision: names may be shown). */
   public static function items(int $orderId): string {

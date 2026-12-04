@@ -14,8 +14,10 @@ class NotFoundWatch {
       if (!Schema::hasTable('not_found_log')) return;
       $p = '/' . trim(strtolower(rawurldecode($path)), '/'); if ($p === '/' || self::junk($p)) return;
       $ref = mb_substr((string)request()->headers->get('referer', ''), 0, 300);
-      $n = DB::table('not_found_log')->where('path', $p)->update(['hits' => DB::raw('hits + 1'), 'last_seen' => now(), 'last_ref' => $ref ?: DB::raw('last_ref')]);
-      if (!$n) DB::table('not_found_log')->insertOrIgnore(['path' => $p, 'hits' => 1, 'last_ref' => $ref ?: null, 'first_seen' => now(), 'last_seen' => now()]);
+      $ua = Schema::hasColumn('not_found_log', 'last_ua') ? mb_substr((string)request()->headers->get('user-agent', ''), 0, 200) : null; // 4 Dec 2026: caller evidence for /null and /meta.json (no IP, no cookies)
+      $x = ['hits' => DB::raw('hits + 1'), 'last_seen' => now(), 'last_ref' => $ref ?: DB::raw('last_ref')]; if ($ua !== null) $x['last_ua'] = $ua;
+      $n = DB::table('not_found_log')->where('path', $p)->update($x);
+      if (!$n) DB::table('not_found_log')->insertOrIgnore(['path' => $p, 'hits' => 1, 'last_ref' => $ref ?: null, 'first_seen' => now(), 'last_seen' => now()] + ($ua !== null ? ['last_ua' => $ua] : []));
     } catch (\Throwable $e) {}
   }
 

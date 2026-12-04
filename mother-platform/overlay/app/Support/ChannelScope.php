@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ChannelScope {
   private static $ch = false;
+  /** SEO (owner 1 Dec 2026): a LIVE channel is a public storefront with its own search presence. Its pages are indexable even where the main-site rows carry the tobacco noindex flag (that rule belongs to the main domain only). Not live / main site = false. */
+  public static function indexable(): bool { $c = self::cur(); return $c && $c->status === 'live' && (($c->cfg['seo_index'] ?? '1') !== '0'); }
+  /** Brand name shown in titles, descriptions and llms.txt on this storefront (channel name, e.g. "Duty Free Dubai"); 'DutyFreeBD' on the main site. */
+  public static function brand(string $main = 'DutyFree BD'): string { $c = self::cur(); $n = $c ? trim((string)($c->name ?? '')) : ''; return $n !== '' ? $n : $main; }
   public static function host(): string { return preg_replace('/^www\./', '', strtolower((string)request()->getHost())); }
   /** The channel this request belongs to, or null (main site). */
   public static function cur(): ?object {

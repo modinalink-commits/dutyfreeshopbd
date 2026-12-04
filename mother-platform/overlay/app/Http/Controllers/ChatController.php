@@ -739,6 +739,7 @@ class ChatController extends Controller {
       if ($r->filled('chat_stale_min')) Sms::setSecret('chat_stale_min', (string)max(5, min(240, (int)$r->input('chat_stale_min'))));
       Sms::setSecret('chat_stale_text_bn', mb_substr(trim((string)$r->input('chat_stale_text_bn', '')), 0, 500)); Sms::setSecret('chat_stale_text_en', mb_substr(trim((string)$r->input('chat_stale_text_en', '')), 0, 500)); }
     Sms::setSecret('ai_auto_close', $r->boolean('ai_auto_close') ? '1' : '0'); if ($r->filled('ai_close_after')) Sms::setSecret('ai_close_after_min', (string)max(1, min(720, (int)$r->input('ai_close_after'))));
+    if ($r->filled('ai_close_answered_h') || $r->input('ai_close_answered_h') === '0') Sms::setSecret('ai_close_answered_hours', (string)max(0, min(72, (int)$r->input('ai_close_answered_h')))); // owner 30 Nov 2026: answered chat, customer silent -> Closed after this many hours (0 = off)
     if ($r->filled('sla_warn')) Sms::setSecret('sla_warn_min', (string)max(1, min(600, (int)$r->input('sla_warn')))); if ($r->filled('sla_red')) Sms::setSecret('sla_red_min', (string)max(2, min(1440, (int)$r->input('sla_red'))));
     DB::table('settings')->updateOrInsert(['key'=>'chat_web_on'], ['value'=>$r->boolean('web_on') ? '1' : '0', 'updated_at'=>now(), 'created_at'=>now()]);
     \Illuminate\Support\Facades\Cache::forget('store.settings2'); \Illuminate\Support\Facades\Cache::forget('chat.web_on');
@@ -853,7 +854,7 @@ class ChatController extends Controller {
             foreach ($msg['attachments'] ?? [] as $a) if (!empty($a['payload']['url'])) { $att = $a['payload']['url']; $atype = in_array($a['type'] ?? '', ['audio', 'video', 'image', 'file'], true) ? $a['type'] : 'image'; break; }
             if ($att && $atype === 'audio') $att = Chat::mirrorAudio($att) ?: $att;
             if ($att && $atype === 'image') $att = Chat::mirrorImage($att) ?: $att;
-            $body = (string)($msg['text'] ?? ''); if ($body === '' && !$att) $body = '[unsupported message]';
+            $body = (string)($msg['text'] ?? ''); if ($body === '' && !$att) { $ut = (string)($msg['attachments'][0]['type'] ?? ''); $body = '[unsupported message' . ($ut !== '' ? ': ' . mb_substr(preg_replace('/[^a-z_]/i', '', $ut), 0, 20) : '') . ']'; \Log::info('chat.unsupported', ['ch'=>$ch, 'att_type'=>$ut, 'msg_keys'=>implode(',', array_slice(array_keys((array)$msg), 0, 10))]); } // keep the type (sticker, share, fallback...) so staff and developers can see what it was; no content is logged
             $th = Chat::ingest($ch, (string)$m['sender']['id'], null, $body, $att, $msg['mid'] ?? null, ['page_ref'=>(string)($e['id'] ?? ''), 'att_type'=>$atype]);
             if ($th && $att && $atype === 'audio' && ($vid = DB::table('chat_messages')->where('ext_id', $msg['mid'] ?? '-')->value('id'))) { $vid = (int)$vid; app()->terminating(fn() => Chat::transcribe($vid)); }
             if ($th && $att && $atype === 'image' && ($pid2 = DB::table('chat_messages')->where('ext_id', $msg['mid'] ?? '-')->value('id'))) { $pid2 = (int)$pid2; $ptid = (int)$th->id; app()->terminating(fn() => \App\Support\PayProof::scan($ptid, $pid2)); }
@@ -864,6 +865,13 @@ class ChatController extends Controller {
         } elseif ($obj === 'whatsapp_business_account') {
           foreach ($e['changes'] ?? [] as $c) {
             $v = $c['value'] ?? []; $names = [];
+            // Owner 1 Dec 2026: a WhatsApp number that is not connected in Chat Settings (the old 01872404040) must never put messages, calls or echoes into the inbox. Delivery receipts are still recorded.
+            $wpid0 = (string)($v['metadata']['phone_number_id'] ?? '');
+            if ($wpid0 !== '' && $wpid0 !== (string)Chat::sec('chat_wa_phone_id') && !DB::table('chat_wa_numbers')->where('phone_id', $wpid0)->exists()) {
+              foreach ($v['statuses'] ?? [] as $stt0) \App\Support\OrderWaConfirm::status((array)$stt0);
+              try { \Log::info('chat.wa.ignored_unconnected_number', ['phone_id' => $wpid0, 'field' => $c['field'] ?? null, 'messages' => count($v['messages'] ?? []), 'echoes' => count($v['message_echoes'] ?? []), 'history' => count($v['history'] ?? [])]); } catch (\Throwable $e) {}
+              continue;
+            }
             if (($c['field'] ?? '') === 'calls') { \App\Support\WaCalls::hook((array)$v); continue; } // WhatsApp call events (owner 16 Nov 2026)
             $wpid = (string)($v['metadata']['phone_number_id'] ?? ''); [$wtok, ] = Chat::waCred($wpid); $wref = ($wpid !== '' && $wpid !== (string)Chat::sec('chat_wa_phone_id') && DB::table('chat_wa_numbers')->where('phone_id', $wpid)->exists()) ? $wpid : null;
             foreach ($v['contacts'] ?? [] as $ct) $names[$ct['wa_id'] ?? ''] = $ct['profile']['name'] ?? null;
@@ -1070,7 +1078,7 @@ class ChatController extends Controller {
         $sc = (array)($dbg['scopes'] ?? []);
         $o[] = 'App ' . $e($dbg['app_id'] ?? '?') . ' · type ' . $e($dbg['type'] ?? '?') . ' · valid ' . (isset($dbg['is_valid']) ? ($dbg['is_valid'] ? 'yes' : 'no') : '?');
         $o[] = 'Permissions: ' . $e(implode(', ', $sc) ?: '(none found)');
-        $need = ['pages_read_engagement', 'pages_read_user_content', 'pages_manage_engagement', 'pages_messaging', 'ads_read', 'ads_management'];
+        $need = ['pages_read_engagement', 'pages_read_user_content', 'pages_manage_engagement', 'pages_messaging', 'ads_read', 'ads_management', 'instagram_manage_comments']; // instagram_manage_comments: needed to receive and answer Instagram comments (30 Nov 2026)
         $o[] = 'Missing from the needed permissions: <b style="color:#B91C1C">' . $e(implode(', ', array_diff($need, $sc)) ?: 'nothing') . '</b>';
       } catch (\Throwable $ex) { $o[] = 'debug_token: ' . $e(mb_substr($ex->getMessage(), 0, 120)); }
       try { $t1 = $H()->withToken($tok)->get($G . $pg->page_id . '/ads_posts', ['limit' => 1, 'fields' => 'id']); $o[] = 'ads_posts: ' . ($t1->ok() ? '<span style="color:#15803D">OK</span>' : '<span style="color:#B91C1C">' . $e($err($t1)) . '</span>'); } catch (\Throwable $ex) { $o[] = 'ads_posts: ' . $e($ex->getMessage()); }

@@ -17,7 +17,7 @@ class MetaAdExpense {
     $b = DB::table('money_accounts')->whereRaw("lower(name) = 'brac bank limited'")->value('id');
     return $b ? (int)$b : null;
   }
-  private static function tokens(): array {
+  public static function tokens(): array {
     $toks = []; try { if ($t = Sms::secret('chat_fb_token')) $toks['s'] = $t; foreach (DB::table('chat_pages')->whereNotNull('token')->limit(15)->get(['page_id', 'token']) as $p) { try { $toks['p' . $p->page_id] = \Illuminate\Support\Facades\Crypt::decryptString($p->token); } catch (\Throwable $e) {} } } catch (\Throwable $e) {}
     $pref = (string)Cache::get('lb.meta.tok', ''); if ($pref !== '' && isset($toks[$pref])) $toks = [$pref => $toks[$pref]] + $toks;
     return $toks;
