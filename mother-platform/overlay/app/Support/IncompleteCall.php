@@ -117,7 +117,7 @@ class IncompleteCall
       $active = DB::table('incomplete_calls')->whereIn('status', ['calling', 'answered'])->where('updated_at', '>', now()->subMinutes(4))->count();
       try { $active += DB::table('order_call_verifications')->whereIn('status', ['calling', 'answered'])->where('updated_at', '>', now()->subMinutes(4))->count(); } catch (\Throwable $e) {}
       $cap = max(1, (int)OrderCall::set('concurrency', '2')); if ($active >= $cap) return; $t0 = time();
-      $cut = self::set('cutoff', ''); $from = max($cut !== '' ? \Carbon\Carbon::parse($cut) : now()->subDay(), now()->subHours(max(1, (int)self::set('hours_back', '24'))));
+      $from = now()->subHours(max(1, (int)self::set('hours_back', '720'))); // owner 4 Dec: every open incomplete checkout gets the call, no switch-on cutoff
       $rows = DB::table('incomplete_orders')->where('status', 'open')->where('created_at', '>=', $from)
         ->whereRaw('coalesce(last_activity_at, created_at) <= ?', [now()->subMinutes(self::firstDelay())])->orderBy('id')->limit(200)->get();
       foreach ($rows as $i) {
