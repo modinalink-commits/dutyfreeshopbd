@@ -139,7 +139,10 @@ class AiAgent {
     unset($st['meta']['lang']); // counted once per answer
     $st['mem'] = AiMemory::prompt($tid, $lastText).self::recentOrder($t);
     $st['saved'] = self::savedDetails($t); // recomputed from the database on every message, never trusted from stored state
-    [$ok, $txt] = self::converse($hist, $st, $ctx); if (!$ok) return null;
+    [$ok, $txt] = self::converse($hist, $st, $ctx);
+    // 4 Dec 2026: the Claude key expired on 30 Nov and every AI reply failed silently for 4 days (only holding messages went out, no Order Requests). A refused key now raises one Issues Center alert; it closes itself on the next good answer.
+    if (!$ok) { if (is_string($txt) && preg_match('/^HTTP (401|403)/', $txt)) { try { DeployHealth::raise('ai_key_invalid', 'critical', 'AI Chat', 'Claude AI key refused — AI chat is not answering customers', 'Every AI reply fails with: '.mb_substr($txt, 0, 160).'. Customers only get the holding message and no Order Request is made by the AI.', 'The Claude API key saved in settings expired, was revoked or has no credit.', 'Claude Console-এ নতুন API key বানিয়ে অ্যাডমিন › Chat Settings-এ (AI key) বসান।'); \Illuminate\Support\Facades\Cache::put('ai.key.bad', 1, 86400 * 30); } catch (\Throwable $e) {} } return null; }
+    if (\Illuminate\Support\Facades\Cache::pull('ai.key.bad')) { try { DeployHealth::resolve('ai_key_invalid'); } catch (\Throwable $e) {} }
     // safety net (owner 30 Nov 2026): a verified returning customer is never told that his saved address cannot be shown; he gets the address question instead
     if (!empty($st['saved']['address']) && is_string($txt) && preg_match('/ঠিকানা[^।.!?\n]{0,60}(দেখাতে|দেখতে|জানাতে|বলতে|শেয়ার করতে)\s*পার(ি|ছি|ব|বো)\s*না/u', $txt)) $txt = 'স্যার, আগেরবার আপনার অর্ডার '.$st['saved']['address'].'-তে পাঠানো হয়েছিল। এবারও কি এই ঠিকানাতেই পাঠাব?';
     unset($st['mem'], $st['saved']);

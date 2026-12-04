@@ -93,7 +93,7 @@ class Chat {
     if (ChatOwner::ready()) { ChatOwner::onCustomerMessage($t, $fresh); $fresh = DB::table('chat_threads')->find($t->id); } // reopened chat starts without an owner; a chat the AI will not answer goes to a representative
     // the customer confirmed the order (Yes button, or plainly written) and it was recorded on the matching order: the chat is closed here, no hand-off, no "please wait" line
     $cfClosed = false; try { $cfClosed = OrderConfirmReply::onCustomer($fresh, (string)$body); if ($cfClosed) { $fresh = DB::table('chat_threads')->find($t->id); \Illuminate\Support\Facades\Cache::put('ai.skip.'.$t->id, (int)DB::table('chat_messages')->where('thread_id', $t->id)->where('dir', 'in')->max('id'), 600); } } catch (\Throwable $e) { report($e); }
-    if (!$cfClosed) { try { ChatRules::onCustomer($fresh, (string)$body); $fresh = DB::table('chat_threads')->find($t->id); } catch (\Throwable $e) { report($e); } } // hand-off words (agent / refund / cancel / payment / wrong product)
+    if (!$cfClosed) { try { ChatRules::onCustomer($fresh, (string)$body); $fresh = DB::table('chat_threads')->find($t->id); } catch (\Throwable $e) { report($e); } } if (!$cfClosed && ($fresh->channel ?? '') !== 'sms') { try { OrderIntent::onCustomer($fresh, (string)$body); } catch (\Throwable $e) { report($e); } } /* 4 Dec 2026: the keyword safety net ("অর্ডার করব", "২ কার্টন পাঠান") was only ever run as an 8 Nov backfill and never on new messages, so Order Requests depended on the AI alone */ // hand-off words (agent / refund / cancel / payment / wrong product)
     AiMemory::onCustomer($fresh, $body, $att);
     return $fresh;
   }
