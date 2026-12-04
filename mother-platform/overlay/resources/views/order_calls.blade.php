@@ -46,4 +46,30 @@
 <div class="card"><h2 style="margin-top:0">Recent calls</h2><div style="overflow-x:auto"><table class="tbl" style="width:100%;font-size:12.5px"><tr><th>When</th><th>Order</th><th>Phone</th><th>Attempt</th><th>Result</th><th>Key</th><th>Type</th><th>Note</th></tr>
 @forelse($recent as $r)<tr><td>{{ $r->started_at ? \Carbon\Carbon::parse($r->started_at)->timezone('Asia/Dhaka')->format('d M, h:i A') : '' }}</td><td>@if($r->order_id)<a href="/admin/orders/{{ $r->order_id }}">{{ $r->invoice }}</a>@else sample @endif</td><td>{{ $r->phone }}</td><td>{{ $r->attempt }}</td>
 <td><span style="font-size:11px;border-radius:999px;padding:2px 8px;background:{{ ($pill[$r->status][0] ?? '#F3F4F6') }};color:{{ ($pill[$r->status][1] ?? '#4B5563') }}">{{ ($pill[$r->status][2] ?? $r->status) }}</span></td><td>{{ $r->digit }}</td><td>{{ $r->test ? 'test' : 'real' }}</td><td style="color:#6B7280">{{ $r->cause }}</td></tr>@empty<tr><td colspan="8" style="color:#6B7280">No calls yet.</td></tr>@endforelse</table></div></div>
+@php
+  $IC = \App\Support\IncompleteCall::class; $icOk = $IC::ready();
+  $ic = ['on'=>$IC::set('on','0'),'test_only'=>$IC::set('test_only','1'),'test_phones'=>$IC::set('test_phones', \App\Support\OrderCall::TEST_DEFAULT),'first_delay'=>(string)$IC::firstDelay(),'retry_gap'=>(string)$IC::gap(),'max_attempts'=>(string)$IC::maxAttempts(),'hours_back'=>$IC::set('hours_back','24'),'transfer_to'=>$IC::set('transfer_to','')];
+  $icRows = $icOk ? DB::table('incomplete_calls as c')->leftJoin('incomplete_orders as i','i.id','=','c.incomplete_id')->orderByDesc('c.id')->limit(40)->get(['c.*','i.name','i.total']) : collect();
+  $icPill = ['confirmed'=>['#DCFCE7','#166534','1 · wants order'],'cancelled'=>['#FEE2E2','#B91C1C','2 · cancelled'],'agent'=>['#FEF3C7','#92400E','3 · wants agent'],'calling'=>['#E0E7FF','#1D5FA8','Calling'],'answered'=>['#E0E7FF','#1D5FA8','Answered'],'no_input'=>['#FEF3C7','#92400E','Picked up, no key'],'no_answer'=>['#F3F4F6','#4B5563','No answer'],'busy'=>['#F3F4F6','#4B5563','Busy'],'failed'=>['#FEE2E2','#B91C1C','Failed']];
+  $icLive = $ic['on']==='1' && $ic['test_only']==='0';
+@endphp
+<div class="card" id="incomplete-calls" style="border-left:4px solid {{ $icLive ? '#166534' : '#B45309' }}"><h2 style="margin-top:0">Incomplete Order Calls</h2>
+<div style="font-size:12.5px;color:#374151;margin-bottom:8px">Same PBX call as above, for unfinished website checkouts. The call says what stopped the order (address, stock, product, online payment), then: <b>1</b> = wants the order (staff creates it from the checkout), <b>2</b> = cancel, <b>3</b> = talk to an agent. Calls go out {{ $s['start'] }}-{{ $s['end'] }} and share the "calls at the same time" limit. <b style="color:{{ $icLive ? '#166534' : '#B45309' }}">{{ $icLive ? 'LIVE: real customers are called' : ($ic['on']==='1' ? 'TEST ONLY' : 'OFF') }}</b></div>
+@if(!$icOk)<div style="color:#B91C1C;font-size:12.5px">Database update pending (next deploy).</div>@endif
+<form method="post" action="/admin/voice/incomplete-calls/settings">@csrf
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:12.5px">
+<label>Incomplete calls<br><input type="checkbox" name="on" value="1" @checked($ic['on']==='1')> on</label>
+<label>Test numbers only<br><input type="checkbox" name="test_only" value="1" @checked($ic['test_only']!=='0')> call only the test list</label>
+<label>Test numbers (comma separated)<input name="test_phones" value="{{ $ic['test_phones'] }}" style="width:100%"></label>
+<label>First call after (minutes quiet)<input type="number" min="2" max="240" name="first_delay" value="{{ $ic['first_delay'] }}" style="width:100%"></label>
+<label>Second call after (minutes)<input type="number" min="5" max="720" name="retry_gap" value="{{ $ic['retry_gap'] }}" style="width:100%"></label>
+<label>Calls per checkout (max)<input type="number" min="1" max="3" name="max_attempts" value="{{ $ic['max_attempts'] }}" style="width:100%"></label>
+<label>Only checkouts newer than (hours)<input type="number" min="1" max="72" name="hours_back" value="{{ $ic['hours_back'] }}" style="width:100%"></label>
+<label>Key 3 live transfer to (optional)<input name="transfer_to" value="{{ $ic['transfer_to'] }}" style="width:100%" placeholder="empty = agent calls back"></label></div>
+<p style="font-size:12px;color:#6B7280;margin:8px 0">Only checkouts started after the calls were switched on are called. A checkout is skipped when the customer has already ordered, is blocked, has only Single Packet items, or started a newer checkout.</p>
+<button>Save</button></form>
+<form method="post" action="/admin/voice/incomplete-calls/test" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">@csrf<input name="phone" value="{{ explode(',', $ic['test_phones'])[0] }}" style="width:180px"><button>Place a sample incomplete call</button><span style="font-size:12px;color:#6B7280">Sample script: address incomplete + stock short. No checkout is touched.</span></form>
+<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="width:100%;font-size:12.5px"><tr><th>When</th><th>Checkout</th><th>Phone</th><th>Attempt</th><th>Result</th><th>Problems told</th><th>Note</th></tr>
+@forelse($icRows as $r)<tr><td>{{ $r->started_at ? \Carbon\Carbon::parse($r->started_at)->timezone('Asia/Dhaka')->format('d M, h:i A') : '' }}</td><td>@if($r->incomplete_id)<a href="/admin/orders?status=Incomplete&q={{ $r->phone }}">{{ $r->name ?: '#'.$r->incomplete_id }}</a> · ৳{{ number_format((float)$r->total) }}@else sample @endif</td><td>{{ $r->phone }}</td><td>{{ $r->attempt }}</td>
+<td><span style="font-size:11px;border-radius:999px;padding:2px 8px;background:{{ ($icPill[$r->status][0] ?? '#F3F4F6') }};color:{{ ($icPill[$r->status][1] ?? '#4B5563') }}">{{ ($icPill[$r->status][2] ?? $r->status) }}</span></td><td style="color:#6B7280">{{ $r->issues }}</td><td style="color:#6B7280">{{ $r->cause }}</td></tr>@empty<tr><td colspan="7" style="color:#6B7280">No calls yet.</td></tr>@endforelse</table></div></div>
 @endsection

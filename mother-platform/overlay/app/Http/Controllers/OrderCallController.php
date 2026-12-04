@@ -38,4 +38,20 @@ class OrderCallController extends Controller
     [$st, $cause] = OC::testCall((string)$r->input('phone', OC::TEST_DEFAULT));
     return redirect('/admin/voice/order-calls')->with('ok', 'Test call result: ' . $st . ($cause ? ' (' . mb_substr($cause, 0, 160) . ')' : ''));
   }
+  /** Incomplete-order calls (4 Dec 2026): settings and owner test call. */
+  public function incSave(Request $r) {
+    $IC = \App\Support\IncompleteCall::class; $wasOn = $IC::on(); $on = $r->boolean('on');
+    $IC::put('on', $on ? '1' : '0'); $IC::put('test_only', $r->boolean('test_only') ? '1' : '0');
+    $IC::put('test_phones', mb_substr(trim((string)$r->input('test_phones', OC::TEST_DEFAULT)), 0, 200));
+    $IC::put('first_delay', (string)max(2, min(240, (int)$r->input('first_delay', 10)))); $IC::put('retry_gap', (string)max(5, min(720, (int)$r->input('retry_gap', 30))));
+    $IC::put('max_attempts', (string)max(1, min(3, (int)$r->input('max_attempts', 2)))); $IC::put('hours_back', (string)max(1, min(72, (int)$r->input('hours_back', 24))));
+    $IC::put('transfer_to', mb_substr(preg_replace('/[^\w .@:-]/', '', (string)$r->input('transfer_to', '')), 0, 120));
+    if ($on && !$wasOn) $IC::put('cutoff', now()->toDateTimeString()); // only checkouts started after switching on are ever called
+    Procure::audit('incomplete_call.settings', 'Incomplete order call settings (' . ($wasOn ? 'on' : 'off') . ' -> ' . ($on ? 'on' : 'off') . ')', null, $r->except(['_token']));
+    return redirect('/admin/voice/order-calls#incomplete-calls')->with('ok', 'Incomplete order call settings saved');
+  }
+  public function incTest(Request $r) {
+    [$st, $cause] = \App\Support\IncompleteCall::testCall((string)$r->input('phone', OC::TEST_DEFAULT));
+    return redirect('/admin/voice/order-calls#incomplete-calls')->with('ok', 'Incomplete test call: ' . $st . ($cause ? ' (' . mb_substr($cause, 0, 160) . ')' : ''));
+  }
 }

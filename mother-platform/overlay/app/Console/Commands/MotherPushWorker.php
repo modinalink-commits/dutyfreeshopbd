@@ -75,6 +75,8 @@ class MotherPushWorker extends Command
     try { if (\App\Support\AutoHeal::begin('wa')) { \App\Support\WhatsApp::tick(); } } catch (\Throwable $e) { $this->error('wa: ' . $e->getMessage()); \App\Support\LiveBoard::fail('wa', $e); }
     // 21 Nov 2026: customers' order-confirmation calls (AI approval) go before the promotional campaign calls so a busy campaign never delays them
     try { if (\App\Support\AutoHeal::begin('ordercall')) { \App\Support\OrderCall::tick(); } } catch (\Throwable $e) { $this->error('ordercall: ' . $e->getMessage()); \App\Support\LiveBoard::fail('ordercall', $e); }
+    // 4 Dec 2026: incomplete website checkouts get the same PBX AI call (after the order-confirmation calls, before campaigns)
+    try { if (\App\Support\AutoHeal::begin('incall')) { \App\Support\IncompleteCall::tick(); } } catch (\Throwable $e) { $this->error('incall: ' . $e->getMessage()); \App\Support\LiveBoard::fail('incall', $e); }
     try { if (\App\Support\AutoHeal::begin('voice')) { \App\Support\Voice::ensureLoop(); } } catch (\Throwable $e) { $this->error('voice: ' . $e->getMessage()); \App\Support\LiveBoard::fail('voice', $e); }
     try { if (\App\Support\AutoHeal::begin('seo')) { \App\Support\SeoMgr::tick(); } } catch (\Throwable $e) { $this->error('seo: ' . $e->getMessage()); \App\Support\LiveBoard::fail('seo', $e); }
     try { if (\App\Support\AutoHeal::begin('seoauto')) { \App\Support\SeoAutoGenerator::backfillOnce(); } } catch (\Throwable $e) { $this->error('seoauto: ' . $e->getMessage()); \App\Support\LiveBoard::fail('seoauto', $e); }

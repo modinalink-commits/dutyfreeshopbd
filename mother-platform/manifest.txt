@@ -2073,3 +2073,6 @@ database/migrations/2026_12_04_130000_about_free_delivery_text.php
 database/migrations/2026_12_04_140000_service_claude_key.php
 database/migrations/2026_12_04_150000_remove_tmp_video.php
 app/Http/Controllers/LiveStreamController.php
+app/Support/IncompleteCall.php
+app/Console/Commands/IncompleteCallRun.php
+database/migrations/2026_12_04_160000_incomplete_calls.php
