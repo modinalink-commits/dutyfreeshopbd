@@ -2066,3 +2066,4 @@ resources/views/marketing_hub.blade.php
 database/migrations/2026_12_03_180000_marketing_hub.php
 database/migrations/2026_12_04_090000_not_found_ua.php
 database/migrations/2026_12_04_093000_fix_blazer_subcategory.php
+database/migrations/2026_12_04_100000_smoke_seo_refresh.php

@@ -55,7 +55,7 @@ class SeoAutoGenerator {
 
   /** The fields for a record (logical name => text). Empty string = not applicable. */
   public static function generate(string $type, object $row): array {
-    $x = self::context($type, $row); $n = $x['name']; $site = self::site(); $bn = !self::latin($n);
+    $x = self::context($type, $row); $n = $x['name']; $site = self::site(); $bn = !self::latin($n); $smokeFocus = null;
     $nt = self::amp($n); $in = $bn ? 'বাংলাদেশে' : 'in Bangladesh';
     // SEO title (~50-60 characters where practical)
     $cand = $type === 'child' && $x['sub'] && !$bn ? ["$nt – {$x['sub']} $in | $site", "$nt $in | $site", "$nt | $site"] : ["$nt $in | $site", "$nt | $site"];
@@ -72,8 +72,19 @@ class SeoAutoGenerator {
       if ($x['cats']) $extras[] = 'Find it in ' . self::lst($x['cats']) . '.';
     }
     $desc = $base; foreach ($extras as $e) if (self::len($desc . ' ' . $e) <= 160) $desc .= ' ' . $e;
+    // Cigarette brand pages (owner 4 Dec 2026: organic search is the safest channel for them): searchers type "<brand> cigarette price in bangladesh", so the title and snippet say exactly that.
+    // Only facts the store states everywhere (original imported, sold by the carton, cash on delivery, delivery across Bangladesh); no price numbers, so nothing can go stale.
+    $smoke = $type === 'brand' ? (bool)preg_grep('/cigarette|vape/i', $x['cats']) : (in_array($type, ['sub', 'child'], true) && ($x['mainSlug'] ?? '') === 'cigarette-vape');
+    if (!$bn && $smoke) {
+      $generic = (bool)preg_match('/cigarette|vape|nano|cigar|tobacco|brand/i', $n);
+      $title = self::pick($generic ? ["$nt Price in Bangladesh | $site", "$nt | $site"] : ["$nt Cigarette Price in Bangladesh | $site", "$nt Cigarette Price | $site", "$nt Price in Bangladesh | $site"], 60);
+      $desc = self::pick($generic
+        ? ["$nt in Bangladesh: original imported, carton price, cash on delivery and delivery across Bangladesh from $site.", "$nt: original imported, carton price, cash on delivery across Bangladesh."]
+        : ["$nt cigarette carton price in Bangladesh. Original imported, cash on delivery and delivery across Bangladesh from $site.", "$nt cigarette carton price in Bangladesh. Original imported, cash on delivery.", "$nt cigarette price in Bangladesh, cash on delivery."], 160);
+      if (!$generic) $smokeFocus = mb_strtolower($n) . ' cigarette price in bangladesh';
+    }
     // focus keyword + keywords (short, human, no repetition)
-    $nl = mb_strtolower($n); $focus = $bn ? "$n বাংলাদেশ" : "$nl bangladesh";
+    $nl = mb_strtolower($n); $focus = $bn ? "$n বাংলাদেশ" : ($smokeFocus ?? "$nl bangladesh");
     $kw = [$nl]; if ($type === 'sub' || $type === 'child') { if ($x['sub'] && $type === 'child') $kw[] = mb_strtolower($x['sub']); if ($x['main']) $kw[] = mb_strtolower($x['main']); }
     $kw[] = $bn ? "$n বাংলাদেশ" : "$nl bangladesh"; $kw[] = $bn ? "$n দাম" : "$nl price in bangladesh";
     foreach (array_slice($x['kids'], 0, 2) as $k) $kw[] = mb_strtolower($k);
