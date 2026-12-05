@@ -844,7 +844,8 @@ class StoreController extends Controller {
     $cols = ['id','invoice','status','shipping','discount','total','created_at','payment_method','pay_status','pay_txn','phone'];
     $inv = trim((string)$r->input('invoice')); $rawPh = (string)$r->input('phone');
     $ph = substr(preg_replace('/\D/', '', $rawPh), -10); $hasPh = strlen($ph) === 10; $hasKey = $r->filled('k');
-    if ($inv !== '') {
+    if ($inv !== '' && !mb_check_encoding($inv, 'UTF-8')) { $nf = true; } // malformed bytes (bot/scanner probes) would otherwise crash the DB query with a Postgres encoding error
+    elseif ($inv !== '') {
       $row = DB::table('orders')->whereIn('invoice', \App\Support\Inv::candidates($inv) ?: ['-'])->first($cols);
       if (!$row) { if ($hasPh || $hasKey) $bad = true; else $nf = true; }
       elseif (!$hasPh && !$hasKey) { $o = $row; unset($o->phone); }   // invoice number alone
