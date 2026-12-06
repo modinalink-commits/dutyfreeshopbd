@@ -93,7 +93,7 @@ class AgentTools {
         $tob = (bool)preg_match('/cigarette|vape|tobacco|nicotine/i', $cn.' '.$p->name);
         $q = max(1, min(20, (int)($in['qty'] ?? 1))); if (StockGuard::mode($p->category_id ?? null) === 'STOCK_CONTROLLED' && $p->stock < $q) return ['error'=>'only '.(int)$p->stock.' in stock'];
         if (time() - (int)($st['cart_at'] ?? 0) > 21600) { $st['cart'] = []; unset($st['tobacco']); } $st['cart_at'] = time(); if ($tob) $st['tobacco'] = true;
-        $st['cart'][$p->id] = min(20, $q); unset($st['pending']);
+        if ((int)($st['cart'][$p->id] ?? 0) !== min(20, $q)) unset($st['pending']); $st['cart'][$p->id] = min(20, $q); // 6 Dec 2026: re-adding the same item on the customer's 'Confirm' must not erase the shown summary
         return ['added'=>$p->name, 'qty_in_cart'=>$st['cart'][$p->id]];
       }
       case 'cart_remove': { unset($st['cart'][(int)($in['product_id'] ?? 0)], $st['pending']); return ['removed'=>true]; }
@@ -129,8 +129,12 @@ class AgentTools {
         if (!empty($ctx['orders_on']) && $pd && $pd['name'] === $name && $pd['phone'] === $ph && $pd['address'] === $addr && (int)$pd['area'] === $area && $pd['cart'] == ($st['cart'] ?? []) && self::isConfirm((string)($ctx['last_msg_text'] ?? '')) && (int)($ctx['last_msg_id'] ?? 0) > (int)$pd['after_msg'])
           return ['error'=>'This exact summary was already shown and the customer has just confirmed it. Do NOT prepare again: call place_order now.'];
         // Returning WhatsApp customer (details come from the server, not the model): his own explicit order command is the confirmation, so the order is placed at once on the saved address.
+        $ls = $st['last_sum'] ?? null; // 6 Dec 2026 (Momota Tiles chat): the summary was shown, the customer wrote 'Confirm', but the AI prepared the order again (state lost or wording changed) so that same 'Confirm' no longer counted and the customer had to confirm 3 times. A summary of the same cart / mobile / area shown within 30 min is confirmed by a clear yes.
+        $same = false; if ($ls && time() - (int)$ls['at'] <= 1800 && ($ls['cart'] ?? []) == ($st['cart'] ?? []) && ($ls['phone'] ?? '') === $ph && (int)($ls['area'] ?? 0) === $area) { similar_text(mb_strtolower((string)$ls['address']), mb_strtolower($addr), $simp); $same = $simp >= 80; }
         $sv = $st['saved'] ?? null; $direct = false;
+        if (!empty($ctx['orders_on']) && $same && self::isConfirm((string)($ctx['last_msg_text'] ?? '')) && (int)($ctx['last_msg_id'] ?? 0) > (int)($ls['msg'] ?? 0)) $direct = true;
         if (Sms::secret('ai_saved_direct') === '1' && !empty($ctx['orders_on']) && $sv && $name === $sv['name'] && $ph === $sv['phone'] && $addr === $sv['address'] && self::isConfirm((string)($ctx['last_msg_text'] ?? '')) && (int)($ctx['last_msg_id'] ?? 0) > 0) $direct = true;
+        if (!$direct) $st['last_sum'] = ['cart'=>$st['cart'], 'phone'=>$ph, 'area'=>$area, 'address'=>$addr, 'msg'=>(int)($ctx['last_msg_id'] ?? 0), 'at'=>time()];
         $st['pending'] = ['name'=>$name, 'phone'=>$ph, 'address'=>$addr, 'area'=>$area, 'note'=>mb_substr((string)($in['note'] ?? ''), 0, 300), 'cart'=>$st['cart'], 'total'=>$total, 'after_msg'=>$direct ? (int)$ctx['last_msg_id'] - 1 : (int)($ctx['last_msg_id'] ?? 0), 'at'=>time()];
         if ($direct) return ['summary'=>['items'=>$c['items'], 'total_estimate'=>self::money($total), 'name'=>$name, 'phone'=>$ph, 'address'=>$addr], 'next'=>!empty($ctx['request_only']) ? 'The returning customer just asked to place the order, so that counts as his confirmation: call place_order NOW (same turn). It saves an order request for the staff; then say exactly what tell_customer says, with the total. No invoice number.' : 'The returning customer just asked to place the order, so that counts as his confirmation: call place_order NOW (same turn). Then tell him in your reply the invoice number, total and Cash on delivery.'];
         return ['summary'=>['items'=>$c['items'], 'subtotal'=>self::money($c['subtotal_raw']), 'delivery'=>self::money($ship), 'delivery_note'=>isset($dv) ? ($dv['reason'] ?: ($ship <= 0 ? 'No delivery charge' : $dv['zone'])) : null, 'automatic_discount'=>$disc > 0 ? self::money($disc).' ('.implode(', ', $dnotes).')' : 'none', 'all_discounts_for_this_customer'=>$avail, 'total_estimate'=>self::money($total), 'name'=>$name, 'phone'=>$ph, 'address'=>$addr, 'payment'=>'Cash on delivery'],
@@ -217,12 +221,12 @@ class AgentTools {
     if (!$ok) {
       $rid = self::saveRequest($p, $st, $ctx, $why); AiMemory::event((int)($ctx['thread_id'] ?? 0), null, 'ai', 'order_request', null, ['request'=>$rid, 'why'=>$why, 'total'=>$p['total'] ?? 0]);
       $h = AgentHandoff::create($ctx, $st, 'order_request', 'Order Request #'.$rid.' (not placed: '.$why.'): '.$p['name'].' '.$p['phone'].', total '.self::money($p['total'] ?? 0).'. Review it in Messages > Order Requests.', 'normal');
-      $st['cart'] = []; unset($st['pending'], $st['draft'], $st['draft_at'], $st['stall']);
+      $st['cart'] = []; unset($st['pending'], $st['draft'], $st['draft_at'], $st['stall'], $st['last_sum']);
       return ['request_saved'=>true, 'order_created'=>false, 'tell_customer'=>'আপনার অর্ডারটি আমি রেডি করে দিয়েছি। আমাদের প্রতিনিধি আপনার অর্ডারটি কমপ্লিট করে দেবেন। (Say this. Never say the order is placed or confirmed, and never give an invoice number.)'] + $h;
     }
     $r = self::make($p, (int)($ctx['thread_id'] ?? 0), 'ai-'.($ctx['thread_id'] ?? 0).'-'.md5(json_encode($p['cart']).$p['phone'].(int)$p['after_msg']), 'AI Order', 'Claude AI', '[AI Chat]');
     if (empty($r['ok'])) return ['error'=>$r['error'].' - hand over to a human agent', 'handoff_required'=>true];
-    $st['cart'] = []; unset($st['pending'], $st['draft'], $st['draft_at'], $st['stall']); AiMemory::event((int)($ctx['thread_id'] ?? 0), null, 'ai', 'order_created', null, ['invoice'=>$r['invoice'], 'total'=>$r['total']]);
+    $st['cart'] = []; unset($st['pending'], $st['draft'], $st['draft_at'], $st['stall'], $st['last_sum']); AiMemory::event((int)($ctx['thread_id'] ?? 0), null, 'ai', 'order_created', null, ['invoice'=>$r['invoice'], 'total'=>$r['total']]);
     \Illuminate\Support\Facades\Cache::put('ai.invoice.'.(int)($ctx['thread_id'] ?? 0), $r['invoice'], 600); // Chat::aiReply sends the secure invoice link right after the AI's message
     return ['placed'=>true, 'ship_to'=>$p['address'], 'invoice'=>$r['invoice'], 'total'=>self::money($r['total']), 'payment'=>'Cash on delivery', 'note'=>'The system sends the invoice link by itself right after your message: do not paste any link. A team member will confirm shortly. Do not promise a delivery time.'];
   }
