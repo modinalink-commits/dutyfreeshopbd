@@ -2078,3 +2078,4 @@ app/Console/Commands/IncompleteCallRun.php
 database/migrations/2026_12_04_160000_incomplete_calls.php
 database/migrations/2026_12_04_190000_chat_message_edit_delete.php
 public/vp.html
+database/migrations/2026_12_06_091500_blog_skincare_category_link.php
