@@ -84,6 +84,6 @@ class SourcingCommissionController extends Controller {
     $ag = DB::table('sourcing_agreements')->where('id', $d['agreement_id'])->first(); abort_unless($ag, 404);
     $res = SC::approve($ag, $d['month'], (int)auth()->id());
     if ($res['ok']) $this->audit('approve', 'sourcing_statement.'.$ag->id.'.'.$d['month']);
-    return back()->with('ok', $res['msg']);
+    return back()->with($res['ok'] ? 'ok' : 'bad', $res['msg']); // 6 Dec 2026: a refused approval was shown in green like a success
   }
 }

@@ -4,6 +4,7 @@
 <h1>Sourcing Commission</h1>
 <p style="color:#6B7280;font-size:13px;margin:0 0 10px">Commission of people who source products. It is built from two sources: stock they bought through Purchase invoices (counted automatically when the order is delivered) and source-shop lines they entered on <a href="/admin/vendor-orders">Vendor Orders</a> and that were approved here.</p>
 @if(session('ok'))<div class="card" style="border-color:#BFE3CC;background:#F0FAF3;color:#14683A;font-weight:600">{{ session('ok') }}</div>@endif
+@if(session('bad'))<div class="card" style="border-color:#FECACA;background:#FEF2F2;color:#B91C1C;font-weight:700">Not approved: {{ session('bad') }}</div>@endif
 @if(!$ag)
 <div class="card">No sourcing agreement yet. Create the first one below.</div>
 @else
@@ -22,7 +23,7 @@
 <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
 @if($locked)<span><b style="color:#14683A">Approved and locked</b> on {{ \Illuminate\Support\Str::limit((string)$st->approved_at, 16, '') }}. @if($st->payroll_entry_id)The share is in <a href="/admin/m/payroll">Payroll</a> as the {{ $mon }} commission.@endif</span>
 @else<span><b style="color:#B45309">Not approved yet.</b> These are live numbers and can still change. @if($t['shareable'] < 0)Profit is below the marketing cost, so the share is ৳0{{ $ag->carry_deficit ? ' and the shortfall is carried to the next month' : '' }}.@endif @if($waiting) {{ $waiting }} approved line(s) are still on the way (not delivered yet).@endif</span>
-@if($boss)<form method="post" action="/admin/sourcing-commission/approve" onsubmit="return this.c.checked">@csrf<input type="hidden" name="agreement_id" value="{{ $ag->id }}"><input type="hidden" name="month" value="{{ $mon }}"><label style="font-size:12px;margin-right:8px"><input type="checkbox" name="c" required> I checked this statement</label><button class="btn">Approve {{ $mon }} and send to Payroll</button></form>@endif
+@if($boss && $mon >= now('Asia/Dhaka')->format('Y-m'))<span style="color:#B45309;font-weight:700">{{ $mon }} has not ended yet, so it cannot be approved. <a href="/admin/sourcing-commission?a={{ $ag->id }}&month={{ now('Asia/Dhaka')->startOfMonth()->subMonthNoOverflow()->format('Y-m') }}">Open {{ now('Asia/Dhaka')->startOfMonth()->subMonthNoOverflow()->format('Y-m') }} to approve last month</a></span>@elseif($boss)<form method="post" action="/admin/sourcing-commission/approve" onsubmit="return this.c.checked">@csrf<input type="hidden" name="agreement_id" value="{{ $ag->id }}"><input type="hidden" name="month" value="{{ $mon }}"><label style="font-size:12px;margin-right:8px"><input type="checkbox" name="c" required> I checked this statement</label><button class="btn">Approve {{ $mon }} and send to Payroll</button></form>@endif
 @endif
 </div>
 
