@@ -102,10 +102,10 @@ class ChannelsController extends Controller {
       $refs = DB::select("select ref_host, count(*) n from visit_sessions where host = ? and day between ? and ? and ref_host is not null and source in ('Other websites','Google search','Other search') group by ref_host order by n desc limit 8", [$host, $f, $t]);
       $firstVisit = DB::table('visit_sessions')->where('host', $host)->min('created_at');
     }
-    $vq = $vis ? "select day, count(*) n, count(*) filter (where source in ('Google search','Other search')) org from visit_sessions where host = ? group by day" : "select null::date day, 0 n, 0 org where false"; $vb = $vis ? [$host] : [];
-    $daily = DB::select("select d::date day, coalesce(v.n, 0) visits, coalesce(v.org, 0) organic, coalesce(x.n, 0) orders, coalesce(x.del, 0) delivered, coalesce(x.can, 0) cancelled, coalesce(x.sales, 0) sales
+    $vq = $vis ? "select day, count(*) n, count(*) filter (where source in ('Google search','Other search')) org from visit_sessions where host = ? group by day" : "select null::date as day, 0 n, 0 org where false"; $vb = $vis ? [$host] : [];
+    $daily = DB::select("select d::date as day, coalesce(v.n, 0) visits, coalesce(v.org, 0) organic, coalesce(x.n, 0) orders, coalesce(x.del, 0) delivered, coalesce(x.can, 0) cancelled, coalesce(x.sales, 0) sales
       from generate_series(?::date, ?::date, interval '1 day') d left join ($vq) v on v.day = d::date
-      left join (select ((created_at + interval '6 hours')::date) day, count(*) n, count(*) filter (where status = 'Delivered') del, count(*) filter (where status = 'Cancel') can, coalesce(sum(total) filter (where status not in ('Cancel','Returned','Return Pending')), 0) sales from orders where source = ? group by 1) x on x.day = d::date
+      left join (select ((created_at + interval '6 hours')::date) as day, count(*) n, count(*) filter (where status = 'Delivered') del, count(*) filter (where status = 'Cancel') can, coalesce(sum(total) filter (where status not in ('Cancel','Returned','Return Pending')), 0) sales from orders where source = ? group by 1) x on x.day = d::date
       order by d desc", array_merge([$f, $t], $vb, [$name]));
     $orgOrders = $acq ? (int)DB::selectOne("select count(*) n from orders o where o.source = ? and $day between ? and ? and o.acq_source in ('Google search','Other search')", [$name, $f, $t])->n : null;
     return view('channel_report', ['c' => $c, 'host' => $host, 'f' => $f, 'to' => $t, 'K' => $K, 'V' => $V, 'vis' => $vis, 'orders' => $orders, 'prods' => $prods, 'src' => $src, 'land' => $land, 'dev' => $dev, 'refs' => $refs, 'daily' => $daily, 'orgOrders' => $orgOrders, 'acq' => $acq, 'firstVisit' => $firstVisit, 'statuses' => self::STATUSES, 'today' => $today->toDateString()]);
