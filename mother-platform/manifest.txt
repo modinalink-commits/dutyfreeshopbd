@@ -2079,3 +2079,5 @@ database/migrations/2026_12_04_160000_incomplete_calls.php
 database/migrations/2026_12_04_190000_chat_message_edit_delete.php
 public/vp.html
 database/migrations/2026_12_06_091500_blog_skincare_category_link.php
+database/migrations/2026_12_07_120000_visit_sessions_host.php
+resources/views/channel_report.blade.php

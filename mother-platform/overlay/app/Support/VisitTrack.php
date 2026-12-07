@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
  *  The source is decided ONCE, on the first page of the visit (later pages have our own site as referrer). Steps: 0 looked, 1 product page, 2 added to cart, 3 checkout, 4 order placed. */
 class VisitTrack {
   const STEPS = [0 => 'Only looked', 1 => 'Saw a product', 2 => 'Added to cart', 3 => 'Opened checkout', 4 => 'Ordered'];
+  /** The host column (storefront domain of the visit) exists once migration 2026_12_07_120000 has run; the beacon works without it. */
+  public static function hasHost(): bool { static $h = null; if ($h === null) { try { $h = \Illuminate\Support\Facades\Schema::hasColumn('visit_sessions', 'host'); } catch (\Throwable $e) { $h = false; } } return $h; }
   public static function ready(): bool { static $r = false; if (!$r) { try { $r = \Illuminate\Support\Facades\Schema::hasTable('visit_sessions'); } catch (\Throwable $e) {} } return $r; }
   /** [source, campaign] from the landing page's referrer and click tags. */
   public static function classify(string $ref, array $q, string $me): array {
@@ -45,7 +47,7 @@ class VisitTrack {
         $ms = (int)($in['ms'] ?? 0);
         DB::table('visit_sessions')->insertOrIgnore(['day' => now('Asia/Dhaka')->toDateString(), 'sid' => $sid, 'vid' => $vid !== '' ? substr($vid, 0, 40) : null, 'source' => $src, 'campaign' => $camp, 'ref_host' => $host !== '' ? mb_substr($host, 0, 120) : null,
           'land_type' => $pt, 'land_path' => mb_substr((string)parse_url((string)($in['path'] ?? '/'), PHP_URL_PATH), 0, 160), 'device' => ProductTrack::device($ua), 'cc' => preg_match('/^[A-Z]{2}$/', $cc) ? $cc : null,
-          'pages' => 1, 'step' => $st, 'missing' => $pt === 'missing', 'oos' => $oos, 'load_ms' => $ms > 0 && $ms < 120000 ? $ms : null, 'created_at' => now(), 'updated_at' => now()]);
+          'pages' => 1, 'step' => $st, 'missing' => $pt === 'missing', 'oos' => $oos, 'load_ms' => $ms > 0 && $ms < 120000 ? $ms : null, 'created_at' => now(), 'updated_at' => now()] + (self::hasHost() ? ['host' => mb_substr(strtolower(preg_replace('/^www\./', '', (string)$r->getHost())), 0, 80)] : []));
         if (Cache::add('vt.prune.' . date('Ymd'), 1, 90000)) DB::table('visit_sessions')->where('day', '<', now()->subDays(60)->toDateString())->delete();
         return;
       }

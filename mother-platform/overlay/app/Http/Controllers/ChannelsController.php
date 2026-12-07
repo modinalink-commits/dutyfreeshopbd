@@ -68,6 +68,48 @@ class ChannelsController extends Controller {
     return redirect('/admin/channels')->with('ok', 'Draft channel deleted.');
   }
   /** What the storefront of this channel would show, from the same rules the storefront uses: per category the number of published products and a few examples with main price → channel price. */
+  /** Channel report (owner 7 Dec 2026): everything about one channel in one place for a date range (Dhaka days) - orders and their outcome, sales, visitors by source (organic search split out), funnel, daily table, top landing pages, top products and the order list. Read-only; orders are the ones whose `source` is the channel name, visits are the ones whose host is the channel domain (visit_sessions.host, recorded from 7 Dec 2026). */
+  private function rangeDay($v, $def) { try { return $v ? \Illuminate\Support\Carbon::parse((string)$v, 'Asia/Dhaka')->startOfDay() : $def; } catch (\Throwable $e) { return $def; } }
+  public function report(Request $r, $id) {
+    $c = DB::table('sales_channels')->where('id', (int)$id)->first(); abort_unless($c, 404);
+    $today = now('Asia/Dhaka')->startOfDay();
+    $to = $this->rangeDay($r->query('to'), $today); $from = $this->rangeDay($r->query('from'), $today->copy()->subDays(9));
+    if ($from->gt($to)) { [$from, $to] = [$to, $from]; }
+    if ($from->diffInDays($to) > 365) $from = $to->copy()->subDays(365);
+    $f = $from->toDateString(); $t = $to->toDateString(); $name = (string)$c->name;
+    $host = strtolower(preg_replace('/^www\./', '', trim((string)$c->domain)));
+    $day = "((o.created_at + interval '6 hours')::date)";
+    $acq = \Illuminate\Support\Facades\Schema::hasColumn('orders', 'acq_source');
+    $vis = \App\Support\VisitTrack::ready() && \App\Support\VisitTrack::hasHost() && $host !== '';
+    $K = DB::selectOne("select count(*) orders, count(*) filter (where status = 'Delivered') delivered, count(*) filter (where status = 'Cancel') cancelled,
+      count(*) filter (where status in ('Returned','Return Pending')) returned,
+      count(*) filter (where status not in ('Delivered','Cancel','Returned','Return Pending')) open_n,
+      coalesce(sum(total) filter (where status not in ('Cancel','Returned','Return Pending')), 0) sales,
+      coalesce(sum(total) filter (where status = 'Delivered'), 0) del_sales,
+      coalesce(sum(total) filter (where status = 'Cancel'), 0) can_sales
+      from orders o where o.source = ? and $day between ? and ?", [$name, $f, $t]);
+    $orders = DB::select("select o.id, o.invoice, o.created_at, o.customer_name, o.phone, o.total, o.status, o.payment_method, o.courier_stage" . ($acq ? ", o.acq_source, o.new_customer" : "") . ",
+      (select string_agg(i.name || ' x' || i.qty, ', ' order by i.id) from order_items i where i.order_id = o.id) items
+      from orders o where o.source = ? and $day between ? and ? order by o.id desc limit 300", [$name, $f, $t]);
+    $prods = DB::select("select i.name, sum(i.qty) qty, count(distinct o.id) orders, sum(i.qty * i.price) amt from order_items i join orders o on o.id = i.order_id
+      where o.source = ? and $day between ? and ? and o.status <> 'Cancel' group by i.name order by qty desc, amt desc limit 10", [$name, $f, $t]);
+    $src = $land = $dev = $refs = []; $V = null; $firstVisit = null;
+    if ($vis) {
+      $V = DB::selectOne("select count(*) visits, count(*) filter (where source in ('Google search','Other search')) organic, count(*) filter (where step >= 2) cart, count(*) filter (where step >= 3) checkout, count(*) filter (where step >= 4) ordered, count(*) filter (where pages = 1 and secs < 10) bounce, count(distinct vid) people from visit_sessions where host = ? and day between ? and ?", [$host, $f, $t]);
+      $src = DB::select("select source, count(*) n, count(*) filter (where step >= 2) cart, count(*) filter (where step >= 3) checkout, count(*) filter (where step >= 4) ordered, round(avg(nullif(secs, 0))) secs from visit_sessions where host = ? and day between ? and ? group by source order by n desc", [$host, $f, $t]);
+      $land = DB::select("select land_type, land_path, count(*) n, count(*) filter (where pages = 1 and secs < 10) bounce from visit_sessions where host = ? and day between ? and ? group by land_type, land_path order by n desc limit 10", [$host, $f, $t]);
+      $dev = DB::select("select device, count(*) n from visit_sessions where host = ? and day between ? and ? group by device order by n desc", [$host, $f, $t]);
+      $refs = DB::select("select ref_host, count(*) n from visit_sessions where host = ? and day between ? and ? and ref_host is not null and source in ('Other websites','Google search','Other search') group by ref_host order by n desc limit 8", [$host, $f, $t]);
+      $firstVisit = DB::table('visit_sessions')->where('host', $host)->min('created_at');
+    }
+    $vq = $vis ? "select day, count(*) n, count(*) filter (where source in ('Google search','Other search')) org from visit_sessions where host = ? group by day" : "select null::date day, 0 n, 0 org where false"; $vb = $vis ? [$host] : [];
+    $daily = DB::select("select d::date day, coalesce(v.n, 0) visits, coalesce(v.org, 0) organic, coalesce(x.n, 0) orders, coalesce(x.del, 0) delivered, coalesce(x.can, 0) cancelled, coalesce(x.sales, 0) sales
+      from generate_series(?::date, ?::date, interval '1 day') d left join ($vq) v on v.day = d::date
+      left join (select ((created_at + interval '6 hours')::date) day, count(*) n, count(*) filter (where status = 'Delivered') del, count(*) filter (where status = 'Cancel') can, coalesce(sum(total) filter (where status not in ('Cancel','Returned','Return Pending')), 0) sales from orders where source = ? group by 1) x on x.day = d::date
+      order by d desc", array_merge([$f, $t], $vb, [$name]));
+    $orgOrders = $acq ? (int)DB::selectOne("select count(*) n from orders o where o.source = ? and $day between ? and ? and o.acq_source in ('Google search','Other search')", [$name, $f, $t])->n : null;
+    return view('channel_report', ['c' => $c, 'host' => $host, 'f' => $f, 'to' => $t, 'K' => $K, 'V' => $V, 'vis' => $vis, 'orders' => $orders, 'prods' => $prods, 'src' => $src, 'land' => $land, 'dev' => $dev, 'refs' => $refs, 'daily' => $daily, 'orgOrders' => $orgOrders, 'acq' => $acq, 'firstVisit' => $firstVisit, 'statuses' => self::STATUSES, 'today' => $today->toDateString()]);
+  }
   private function preview($c, array $s): array {
     $ch = ChannelScope::load((int)$c->id); if (!$ch) return [];
     $out = [];
