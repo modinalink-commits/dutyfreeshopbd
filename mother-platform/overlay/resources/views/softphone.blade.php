@@ -285,18 +285,35 @@ function warn(id,a){var e=$(id);if(!e)return;a=a||[];if(!a.length){e.className='
 function recInd(){var e=$('aRec');if(inCall()&&connected()&&cfg&&cfg.rec)e.innerHTML='<span class="rec"><i></i>Recording</span>';else e.innerHTML=''}
 function look(n){return getj('/admin/call-center/lookup?phone='+encodeURIComponent(n)).then(function(c){return c}).catch(function(){return {found:false}})}
 /* ---------- connect ---------- */
-function connect(){if(ua)return;badge('Connecting','b-wait');
- getj('/admin/call-center/creds').then(function(c){if(!c.ok){badge('Disconnected','b-bad');err(c.error);return}cfg=c;try{$('dfx').textContent=c.ext||'—'}catch(e){}
-  try{var sock=new JsSIP.WebSocketInterface(c.wss);ua=new JsSIP.UA({sockets:[sock],uri:'sip:'+c.user+'@'+c.domain,password:c.pw,authorization_user:c.auth,display_name:c.name,register:true,session_timers:false})}catch(e){console.warn('dialer',e);badge('Registration Failed','b-bad');err('Registration Failed. Please contact admin.');ua=null;return}
+var cnx=false,noCfg=false;
+function connect(){if(ua||cnx)return;cnx=true;badge('Connecting','b-wait');
+ getj('/admin/call-center/creds').then(function(c){cnx=false;if(!c.ok){noCfg=true;badge('Disconnected','b-bad');err(c.error);return}noCfg=false;cfg=c;try{$('dfx').textContent=c.ext||'—'}catch(e){}
+  try{var sock=new JsSIP.WebSocketInterface(c.wss);ua=new JsSIP.UA({sockets:[sock],uri:'sip:'+c.user+'@'+c.domain,password:c.pw,authorization_user:c.auth,display_name:c.name,register:true,session_timers:false,register_expires:120,connection_recovery_min_interval:1,connection_recovery_max_interval:8})}catch(e){console.warn('dialer',e);badge('Registration Failed','b-bad');err('Registration Failed. Please contact admin.');ua=null;return}
   try{var _s=sock.send.bind(sock);sock.send=function(m){try{trc('tx',m)}catch(x){}return _s(m)};ua.on('connected',function(){try{var w=sock._ws;if(w&&!w._bdT){w._bdT=1;w.addEventListener('message',function(ev){trc('rx',ev.data)})}}catch(x){}trc('ws','connected')});ua.on('disconnected',function(){trc('ws','DISCONNECTED')})}catch(x){}
   ua.on('registered',function(){badge('Connected','b-ok');err('');if(!inCall())setPhase('idle');if(tmpReg&&pendCall){tmpReg=false;var qc=pendCall;pendCall=null;setTimeout(function(){call(qc)},120);return}if(agBusy&&!pend){setTimeout(busyUnreg,300);badge('Busy · not receiving calls','b-bad')}if(pend){var px=pend;pend=null;setTimeout(function(){dialNum(px)},150)}});
   ua.on('unregistered',function(){badge(agBusy?'Busy · not receiving calls':'Disconnected','b-bad')});
   ua.on('registrationFailed',function(e){console.warn('dialer reg fail',e&&e.cause);badge('Registration Failed','b-bad');err('Registration Failed. Please contact admin.')});
   ua.on('disconnected',function(){if(ua&&!ua.isRegistered()){badge('Disconnected','b-bad');err('PBX connection required')}});
   ua.on('newRTCSession',function(e){if(e.session.direction==='incoming')incoming(e.session)});
-  ua.start()}).catch(function(){badge('Disconnected','b-bad');err('PBX connection required')})}
+  ua.start()}).catch(function(){cnx=false;badge('Disconnected','b-bad');err('PBX connection required')})}
 function disconnect(){if(ua){try{ua.stop()}catch(e){}ua=null}badge('Disconnected','b-bad')}
-function reconnect(){err('');disconnect();setTimeout(connect,300)}
+function reconnect(){err('');noCfg=false;disconnect();setTimeout(connect,300)}
+/* 7 Dec 2026 (owner): the dialer must stay registered ("Online") until the agent presses Offline. Watchdog: every 8 s (and when the tab wakes up / the network returns) check the PBX registration; if it is lost, re-register, and if the socket is dead, rebuild it. Retries back off 2 s -> 30 s, never give up. Skipped only while the agent chose Offline, during a call, or when the server says no extension is set. */
+var gDown=0,gBack=0,gNext=0;
+function guard(){if(agBusy||inCall()||tmpReg||noCfg||cnx)return;
+ if(!ua){connect();return}
+ if(reg()){gDown=0;gBack=0;gNext=0;return}
+ var n=Date.now();if(!gDown)gDown=n;if(n<gNext)return;
+ gNext=n+Math.min(30000,2000*Math.pow(2,Math.min(gBack++,4)));
+ if(ua.isConnected()){try{ua.register()}catch(e){}}
+ else if(n-gDown>10000){console.warn('dialer watchdog: rebuilding PBX connection');gDown=0;reconnect()}}
+setInterval(guard,8000);
+['online','focus','pageshow'].forEach(function(k){window.addEventListener(k,function(){gNext=0;setTimeout(guard,400)})});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){gNext=0;setTimeout(guard,400)}});
+/* keep-alive: a REGISTER every 30 s keeps the WebSocket busy (proxies close idle sockets after ~60 s) and the PBX contact fresh */
+setInterval(function(){if(ua&&!agBusy&&!inCall()&&!tmpReg&&reg()&&ua.isConnected()){try{ua.register()}catch(e){}}},30000);
+/* a page that holds a Web Lock is not frozen or discarded by the browser's memory saver while it sits in a background tab */
+try{if(navigator.locks&&navigator.locks.request)navigator.locks.request('dfdialer-alive-'+Date.now(),function(){return new Promise(function(){})})}catch(e){}
 /* ---------- call flow ---------- */
 function target(n){var p=cfg.prefix||'';n=clean(n);if(p&&n.indexOf(p)!==0&&n.charAt(0)!=='+')n=p+n;return 'sip:'+n+'@'+cfg.domain}
 var SIPT=[],TS0=Date.now();function trc(d,m){var t='';if(typeof m==='string'){var L=m.split('\r\n');t=L[0].replace(/ SIP\/2\.0$/,'').replace(/^(INVITE|ACK|REGISTER|CANCEL|BYE) sip:[^ ]*@/,'$1 ');var hv=function(n){for(var i=1;i<L.length;i++)if(L[i].toLowerCase().indexOf(n+':')===0)return L[i].slice(n.length+1).trim();return ''};

@@ -54,7 +54,10 @@ window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.
  else if(a==='done'){sumOpen=false;sawCall=false;clearTimeout(hideT);hideT=setTimeout(function(){if(!busy)hide()},500)}
  else if(a==='incoming'){clearTimeout(hideT);sawCall=true;show()}});
 window.addEventListener('beforeunload',function(e){if(busy){e.preventDefault();e.returnValue=''}});
-sv(0);popHere=false;if(ch)ch.postMessage({type:'ping'});setTimeout(function(){if(!popHere&&!fr)mk()},600)
+sv(0);popHere=false;if(ch)ch.postMessage({type:'ping'});setTimeout(function(){if(!popHere&&!fr)mk()},600);
+/* 7 Dec 2026 (owner): the dialer must stay Online while any admin tab is open. Only the tab that happened to host the dialer used to keep it alive; when that tab was closed or discarded the other tabs stayed without a phone. Now the browser lock queue picks a standby tab: when the hosting tab goes away the next one gets the lock and starts the dialer here (after checking nobody else answers); the lock holder also re-checks every 15 s. */
+function host(){popHere=false;if(ch)ch.postMessage({type:'ping'});setTimeout(function(){if(!popHere&&!fr)mk()},700)}
+try{if(navigator.locks&&navigator.locks.request)navigator.locks.request('dfphone-host',function(){setTimeout(host,300+Math.floor(Math.random()*400));setInterval(function(){if(!fr)host()},15000);return new Promise(function(){})})}catch(e){}
 })();
 </script>
 @endverbatim
