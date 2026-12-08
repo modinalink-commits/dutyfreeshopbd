@@ -56,7 +56,7 @@ def page(tpl,data,prods,pg):
     canon=SITE+'/'+path
     items=[p for p in prods if key=='all' or p['g']==key]
     top=items[:36]
-    ld=[{"@context":"https://schema.org","@type":"OnlineStore","name":"DutyFree Shop BD","url":SITE+'/',"logo":SITE+"/icon.png","telephone":"+8801872404040","areaServed":"BD","address":{"@type":"PostalAddress","addressLocality":"Chattogram","addressCountry":"BD"}},
+    ld=[{"@context":"https://schema.org","@type":"OnlineStore","name":"DutyFree Shop BD","url":SITE+'/',"logo":SITE+"/icon.png","telephone":"+8801871600600","areaServed":"BD","address":{"@type":"PostalAddress","addressLocality":"Chattogram","addressCountry":"BD"}},
         {"@context":"https://schema.org","@type":"WebSite","name":"DutyFree Shop BD","url":SITE+'/',"inLanguage":"bn-BD"},
         {"@context":"https://schema.org","@type":"ItemList","name":h1,"itemListElement":[
           {"@type":"ListItem","position":k+1,"item":{"@type":"Product","name":p['n'],"image":imgurl(p),"sku":str(p['i']),"description":p['d'] or p['n'],

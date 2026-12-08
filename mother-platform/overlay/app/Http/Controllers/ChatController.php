@@ -895,7 +895,7 @@ class ChatController extends Controller {
         } elseif ($obj === 'whatsapp_business_account') {
           foreach ($e['changes'] ?? [] as $c) {
             $v = $c['value'] ?? []; $names = [];
-            // Owner 1 Dec 2026: a WhatsApp number that is not connected in Chat Settings (the old 01872404040) must never put messages, calls or echoes into the inbox. Delivery receipts are still recorded.
+            // Owner 1 Dec 2026: a WhatsApp number that is not connected in Chat Settings must never put messages, calls or echoes into the inbox. Delivery receipts are still recorded.
             $wpid0 = (string)($v['metadata']['phone_number_id'] ?? '');
             if ($wpid0 !== '' && $wpid0 !== (string)Chat::sec('chat_wa_phone_id') && !DB::table('chat_wa_numbers')->where('phone_id', $wpid0)->exists()) {
               foreach ($v['statuses'] ?? [] as $stt0) \App\Support\OrderWaConfirm::status((array)$stt0);

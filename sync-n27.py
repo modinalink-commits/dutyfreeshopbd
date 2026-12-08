@@ -52,8 +52,8 @@ def bn(n):
     return ('{:,}'.format(n)).translate(str.maketrans('0123456789','০১২৩৪৫৬৭৮৯'))
 def imgurl(p): return p['m'] if p['m'].startswith('http') else BASE+p['m']
 
-PHONE='8801872404040'
-CARE='+8809613828081'
+PHONE='8801871600600'
+CARE='+8809644999000'
 INTRO={
  'all':('ডিউটি ফ্রি শপ বাংলাদেশ – অরিজিনাল ইমপোর্টেড পণ্যের অনলাইন শপ','DutyFree Shop BD চট্টগ্রামভিত্তিক অনলাইন শপ। এখানে অরিজিনাল ইমপোর্টেড পারফিউম ও আতর, সিগারেট ও ভেপ, স্কিন কেয়ার, হেয়ার কেয়ার এবং ডেইলি নিডস পাওয়া যায়। পছন্দের পণ্য অর্ডার স্লিপে যোগ করে WhatsApp-এ অর্ডার পাঠান, সারা বাংলাদেশে হোম ডেলিভারি দেওয়া হয়।'),
  'perfume':('অরিজিনাল ইমপোর্টেড পারফিউম ও আতর','পুরুষ ও নারীর জন্য অরিজিনাল ইমপোর্টেড পারফিউম, বডি স্প্রে ও আতরের সংগ্রহ। প্রতিটি পণ্যের দাম দেখে সরাসরি WhatsApp-এ অর্ডার করুন, সারা বাংলাদেশে ডেলিভারি।'),
@@ -138,7 +138,7 @@ def page(tpl,data,prods,pg):
     canon=SITE+'/'+path
     items=[p for p in prods if key=='all' or p['g']==key]
     top=items[:36]
-    ld=[{"@context":"https://schema.org","@type":"OnlineStore","name":"DutyFree Shop BD","url":SITE+'/',"logo":SITE+"/icon.png","telephone":"+8801872404040","contactPoint":[{"@type":"ContactPoint","telephone":"+8801871600600","contactType":"sales","areaServed":"BD","availableLanguage":"bn"},{"@type":"ContactPoint","telephone":"+8809613828081","contactType":"customer service","areaServed":"BD","availableLanguage":"bn"}],"areaServed":"BD","address":{"@type":"PostalAddress","addressLocality":"Chattogram","addressCountry":"BD"}},
+    ld=[{"@context":"https://schema.org","@type":"OnlineStore","name":"DutyFree Shop BD","url":SITE+'/',"logo":SITE+"/icon.png","telephone":"+8801871600600","contactPoint":[{"@type":"ContactPoint","telephone":"+8801871600600","contactType":"sales","areaServed":"BD","availableLanguage":"bn"},{"@type":"ContactPoint","telephone":"+8809644999000","contactType":"customer service","areaServed":"BD","availableLanguage":"bn"}],"areaServed":"BD","address":{"@type":"PostalAddress","addressLocality":"Chattogram","addressCountry":"BD"}},
         {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in FAQ]},
         {"@context":"https://schema.org","@type":"WebSite","name":"DutyFree Shop BD","url":SITE+'/',"inLanguage":"bn-BD"},
         {"@context":"https://schema.org","@type":"ItemList","name":h1,"itemListElement":[

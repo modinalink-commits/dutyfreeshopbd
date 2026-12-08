@@ -2081,3 +2081,4 @@ public/vp.html
 database/migrations/2026_12_06_091500_blog_skincare_category_link.php
 database/migrations/2026_12_07_120000_visit_sessions_host.php
 resources/views/channel_report.blade.php
+database/migrations/2026_12_08_150000_remove_old_hotline_backup.php
