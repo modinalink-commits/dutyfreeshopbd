@@ -28,6 +28,7 @@ main button.wc-b.go{background:#15803D;border-color:#15803D;color:#fff}main butt
 <div class="cc-box"><b class="t">Numbers</b>
 @foreach($nums as $n)<div class="wc-n" data-pid="{{ $n['phone_id'] }}"><b>{{ $n['display'] ?: $n['name'] }}</b><small style="color:#475467">{{ $n['name'] }}</small><span class="cc-p st">@if($admin)Checking…@else — @endif</span>
 @if($admin)<button class="wc-b pri on" style="display:none;margin-left:auto" onclick="WC.set('{{ $n['phone_id'] }}',1,this)">Turn calling on</button><button class="wc-b off" style="display:none;margin-left:auto" onclick="WC.set('{{ $n['phone_id'] }}',0,this)">Turn calling off</button>@endif
+@if($admin)<div class="hrs" style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #EAECF0;padding-top:8px;margin-top:6px"><b style="font-size:12px">Call hours</b><span style="font-size:12px;color:#475467">Dhaka time, every day</span><input type="time" class="ho" value="10:00"><span>to</span><input type="time" class="hc" value="21:00"><label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" class="ha">Open all day</label><button class="wc-b pri" onclick="WC.hours('{{ $n['phone_id'] }}',this)">Save hours</button><small class="hm" style="color:#475467"></small></div>@endif
 <small class="er" style="color:#B42318;flex-basis:100%"></small></div>@endforeach
 @if(!count($nums))<div class="cc-note" style="border-top:0">No WhatsApp number is connected (Chat Settings).</div>@endif
 <div class="cc-note">Only an API-only number can take calls here. A number that also runs in the WhatsApp Business app on a phone is refused by WhatsApp; its calls stay in that app.</div></div>
@@ -105,13 +106,16 @@ var WC=(function(){
       var s=el.querySelector('.st'),on=el.querySelector('button.on'),off=el.querySelector('button.off'),er=el.querySelector('.er');
       if(d.display){el.querySelector('b').textContent=d.display}
       if(!d.ok){s.textContent='Cannot read';s.className='cc-p st bad';er.textContent=d.error||'';on.style.display='';off.style.display='none';return}
+      var h=d.hours,hm=el.querySelector('.hm');if(hm){var w=h&&h.weekly_operating_hours&&h.weekly_operating_hours[0];function f(t){t=String(t||'');return t.length===4?t.slice(0,2)+':'+t.slice(2):t}
+        if(h&&h.status==='ENABLED'&&w){el.querySelector('.ho').value=f(w.open_time);el.querySelector('.hc').value=f(w.close_time);el.querySelector('.ha').checked=false;hm.textContent='Now: '+f(w.open_time)+' – '+f(w.close_time)}else{el.querySelector('.ha').checked=true;hm.textContent='Now: open all day (no hours set)'}}
       var en=d.status==='ENABLED';s.textContent=en?'Calling ON':'Calling OFF';s.className='cc-p st '+(en?'ok':'');on.style.display=en?'none':'';off.style.display=en?'':'none';er.textContent=''}).catch(function(){})})}
   function set(p,on,btn){btn.disabled=true;post('/admin/call-center/whatsapp/calling',{phone_id:p,on:!!on}).then(function(d){btn.disabled=false;var er=btn.parentNode.querySelector('.er');er.textContent=d.ok?'':(d.message||'Failed');st()})}
+  function hours(p,btn){var el=btn.closest('.wc-n'),er=el.querySelector('.er');btn.disabled=true;post('/admin/call-center/whatsapp/call-hours',{phone_id:p,open:el.querySelector('.ho').value,close:el.querySelector('.hc').value,always:el.querySelector('.ha').checked}).then(function(d){btn.disabled=false;er.textContent=d.ok?'':(d.message||'Failed');if(d.ok)el.querySelector('.hm').textContent='Saved…';st()}).catch(function(){btn.disabled=false;er.textContent='Request failed'})}
   setInterval(poll,2500);poll();st();
   window.addEventListener('pagehide',function(){if(cur)fetch('/admin/call-center/whatsapp/'+cur+'/end',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'X-CSRF-TOKEN':tk(),'Accept':'application/json'}})});
   function done(id,btn){btn.disabled=true;post('/admin/call-center/whatsapp/'+id+'/handled').then(function(d){if(d.ok)location.reload();else{btn.disabled=false;msg('Could not mark it. Reload the page.')}})}
   function open(id){if(window.waDock)window.waDock(id,true);else answer(id,null)}
-  return{answer:answer,open:open,done:done,reject:reject,hang:hang,mute:mute,set:set};
+  return{answer:answer,open:open,done:done,reject:reject,hang:hang,mute:mute,set:set,hours:hours};
 })();
 </script>
 @endsection

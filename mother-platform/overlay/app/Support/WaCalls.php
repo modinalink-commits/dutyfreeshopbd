@@ -42,16 +42,30 @@ class WaCalls {
     } catch (\Throwable $e) { return ['ok' => false, 'error' => 'request failed']; }
   }
   /** Owner 8 Dec 2026: the WhatsApp call button works 10:00 AM - 9:00 PM Dhaka time, every day. Outside these hours customers message in the chat. */
-  public static function callHours(): array {
+  public static function callHours(string $open = '1000', string $close = '2100', bool $always = false): array {
+    if ($always) return ['status' => 'DISABLED'];
     $days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']; $w = [];
-    foreach ($days as $d) $w[] = ['day_of_week' => $d, 'open_time' => '1000', 'close_time' => '2100'];
+    foreach ($days as $d) $w[] = ['day_of_week' => $d, 'open_time' => $open, 'close_time' => $close];
     return ['status' => 'ENABLED', 'timezone_id' => 'Asia/Dhaka', 'weekly_operating_hours' => $w, 'holiday_schedule' => []];
+  }
+  /** Change only the call hours (HH:MM 24h, Dhaka time, every day) or open all day. Returns [ok, message]. */
+  public static function setHours(string $phoneId, string $open, string $close, bool $always): array {
+    $tok = self::tok($phoneId); if (!$tok) return [false, 'no token'];
+    if (!$always && (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $open) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $close) || $open >= $close)) return [false, 'Opening time must be earlier than closing time (same day).'];
+    try {
+      $r = Http::timeout(20)->withToken($tok)->post(self::API . '/' . $phoneId . '/settings', ['calling' => ['call_hours' => self::callHours(str_replace(':', '', $open), str_replace(':', '', $close), $always)]]);
+      return $r->ok() ? [true, 'saved'] : [false, self::err($r)];
+    } catch (\Throwable $e) { return [false, 'request failed']; }
+  }
+  private static function keptHours(string $phoneId): array {
+    try { $h = self::settings($phoneId)['hours'] ?? null; if (is_array($h) && ($h['status'] ?? '') === 'DISABLED') return ['status' => 'DISABLED']; $w = $h['weekly_operating_hours'][0] ?? null; if ($w && !empty($w['open_time']) && !empty($w['close_time'])) return self::callHours((string)$w['open_time'], (string)$w['close_time']); } catch (\Throwable $e) {}
+    return self::callHours();
   }
   /** Turn calling on / off for a number (call button visible to customers). Returns [ok, message]. */
   public static function setCalling(string $phoneId, bool $on): array {
     $tok = self::tok($phoneId); if (!$tok) return [false, 'no token'];
     try {
-      $r = Http::timeout(20)->withToken($tok)->post(self::API . '/' . $phoneId . '/settings', ['calling' => $on ? ['status' => 'ENABLED', 'call_icon_visibility' => 'DEFAULT', 'callback_permission_status' => 'ENABLED', 'call_hours' => self::callHours()] : ['status' => 'DISABLED']]);
+      $r = Http::timeout(20)->withToken($tok)->post(self::API . '/' . $phoneId . '/settings', ['calling' => $on ? ['status' => 'ENABLED', 'call_icon_visibility' => 'DEFAULT', 'callback_permission_status' => 'ENABLED', 'call_hours' => self::keptHours($phoneId)] : ['status' => 'DISABLED']]);
       return $r->ok() ? [true, $on ? 'enabled' : 'disabled'] : [false, self::err($r)];
     } catch (\Throwable $e) { return [false, 'request failed']; }
   }

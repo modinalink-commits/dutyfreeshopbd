@@ -85,4 +85,12 @@ class WaCallController extends Controller {
     try { DB::table('audit_logs')->insert(['user_id' => $r->user()->id, 'user_name' => $r->user()->name, 'action' => 'wa_call.settings', 'subject' => 'WhatsApp calling ' . ($d['on'] ? 'ON' : 'OFF') . ' for number ' . $d['phone_id'] . ': ' . $m, 'ip' => $r->ip(), 'created_at' => now(), 'updated_at' => now()]); } catch (\Throwable $e) {}
     return response()->json(['ok' => $ok, 'message' => $m]);
   }
+  public function setHours(Request $r) {
+    abort_unless(ProfitFloor::admin(), 403);
+    $d = $r->validate(['phone_id' => 'required|string|max:40', 'open' => 'nullable|string|max:5', 'close' => 'nullable|string|max:5', 'always' => 'nullable|boolean']);
+    $always = (bool)($d['always'] ?? false);
+    [$ok, $m] = WaCalls::setHours($d['phone_id'], (string)($d['open'] ?? ''), (string)($d['close'] ?? ''), $always);
+    try { DB::table('audit_logs')->insert(['user_id' => $r->user()->id, 'user_name' => $r->user()->name, 'action' => 'wa_call.hours', 'subject' => 'WhatsApp call hours for ' . $d['phone_id'] . ': ' . ($always ? 'all day' : ($d['open'] ?? '') . '-' . ($d['close'] ?? '')) . ' (' . $m . ')', 'ip' => $r->ip(), 'created_at' => now(), 'updated_at' => now()]); } catch (\Throwable $e) {}
+    return response()->json(['ok' => $ok, 'message' => $m]);
+  }
 }

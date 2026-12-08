@@ -313,6 +313,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::post('/call-center/whatsapp/{id}/hide', [\App\Http\Controllers\WaCallController::class,'hide'])->whereNumber('id');
   Route::get('/call-center/whatsapp/status', [\App\Http\Controllers\WaCallController::class,'status'])->middleware('throttle:60,1');
   Route::post('/call-center/whatsapp/calling', [\App\Http\Controllers\WaCallController::class,'setCalling'])->middleware('throttle:10,1');
+  Route::post('/call-center/whatsapp/call-hours', [\App\Http\Controllers\WaCallController::class,'setHours'])->middleware('throttle:10,1');
   Route::post('/call-center/whatsapp/{id}/claim', [\App\Http\Controllers\WaCallController::class,'claim'])->whereNumber('id');
   Route::post('/call-center/whatsapp/{id}/accept', [\App\Http\Controllers\WaCallController::class,'accept'])->whereNumber('id');
   Route::post('/call-center/whatsapp/{id}/end', [\App\Http\Controllers\WaCallController::class,'end'])->whereNumber('id');
