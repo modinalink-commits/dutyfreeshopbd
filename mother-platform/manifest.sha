@@ -199,7 +199,7 @@ af44173bbd44837b1b621a1a95c7d2a5c675dd6a app/Http/Controllers/PwaController.php
 1a1800811734061362508298ae044b83962b3426 resources/pwa/sw.js
 54dc21a4048ac3807ffc32f686487acc66eaba2e resources/views/store/offline.blade.php
 557ff18888855d47bcd276777c063ba6e9756083 resources/views/store/pwa.blade.php
-d3c25989e4d0d23fd973e2d9f67eae301e6f9a8a resources/views/store/pwa_head.blade.php
+ebde3f5edad990389a05df56f9c90873a48e4e06 resources/views/store/pwa_head.blade.php
 79af9b6065bcb4c89a40364d082d37c972d9feb8 resources/views/store/pwa_splash.blade.php
 f0dd3590e5f5cae8358a0db6474c37593bd6db40 resources/views/store/minicart.blade.php
 3bb16aa0de8c627c4de10455a81e29aafa1879fa public/pwa/icon-192.png
