@@ -38,14 +38,20 @@ class WaCalls {
       $d = Http::timeout(15)->withToken($tok)->get(self::API . '/' . $phoneId, ['fields' => 'display_phone_number,verified_name']);
       $base = ['display' => (string)$d->json('display_phone_number'), 'name' => (string)$d->json('verified_name')];
       if (!$r->ok()) return $base + ['ok' => false, 'error' => self::err($r)];
-      return $base + ['ok' => true, 'status' => (string)($r->json('calling.status') ?? 'DISABLED'), 'icon' => (string)($r->json('calling.call_icon_visibility') ?? ''), 'sip' => (string)($r->json('calling.sip.status') ?? ''), 'callback' => (string)($r->json('calling.callback_permission_status') ?? '')];
+      return $base + ['ok' => true, 'status' => (string)($r->json('calling.status') ?? 'DISABLED'), 'icon' => (string)($r->json('calling.call_icon_visibility') ?? ''), 'sip' => (string)($r->json('calling.sip.status') ?? ''), 'callback' => (string)($r->json('calling.callback_permission_status') ?? ''), 'hours' => $r->json('calling.call_hours')];
     } catch (\Throwable $e) { return ['ok' => false, 'error' => 'request failed']; }
+  }
+  /** Owner 8 Dec 2026: the WhatsApp call button works 10:00 AM - 9:00 PM Dhaka time, every day. Outside these hours customers message in the chat. */
+  public static function callHours(): array {
+    $days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']; $w = [];
+    foreach ($days as $d) $w[] = ['day_of_week' => $d, 'open_time' => '1000', 'close_time' => '2100'];
+    return ['status' => 'ENABLED', 'timezone_id' => 'Asia/Dhaka', 'weekly_operating_hours' => $w, 'holiday_schedule' => []];
   }
   /** Turn calling on / off for a number (call button visible to customers). Returns [ok, message]. */
   public static function setCalling(string $phoneId, bool $on): array {
     $tok = self::tok($phoneId); if (!$tok) return [false, 'no token'];
     try {
-      $r = Http::timeout(20)->withToken($tok)->post(self::API . '/' . $phoneId . '/settings', ['calling' => $on ? ['status' => 'ENABLED', 'call_icon_visibility' => 'DEFAULT', 'callback_permission_status' => 'ENABLED'] : ['status' => 'DISABLED']]);
+      $r = Http::timeout(20)->withToken($tok)->post(self::API . '/' . $phoneId . '/settings', ['calling' => $on ? ['status' => 'ENABLED', 'call_icon_visibility' => 'DEFAULT', 'callback_permission_status' => 'ENABLED', 'call_hours' => self::callHours()] : ['status' => 'DISABLED']]);
       return $r->ok() ? [true, $on ? 'enabled' : 'disabled'] : [false, self::err($r)];
     } catch (\Throwable $e) { return [false, 'request failed']; }
   }
