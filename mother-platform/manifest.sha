@@ -56,7 +56,7 @@ f36ca27de1d16cdd499b1139a34172318a1088ff app/Http/Controllers/StoreController.ph
 1a24f82d9d773058b1144cd9694d45fd7bdad692 resources/views/store/layout.blade.php
 50e76886a62fb91c95651e7d892e7c3a87de2013 resources/views/store/card.blade.php
 4a5eb7ee8d7960886fcb97c690bbb604ec69eb1f resources/views/store/home_sec.blade.php
-62c4e31f70d166f4cda24b7de2c813f5b22d6fe4 resources/views/store/home.blade.php
+ea57ba2cadea2ca885dab5d967023d9f57246968 resources/views/store/home.blade.php
 94f2cbd77b6dd59f371ed09133bfb9d25c1b53cb resources/views/store/category.blade.php
 6f1e2e6badb43d043970811021c234f02766c9aa resources/views/store/product.blade.php
 bb3768d278e3bf05865aa4877098a62d0d5039dc resources/views/store/search.blade.php
