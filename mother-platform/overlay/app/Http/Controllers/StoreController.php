@@ -875,7 +875,7 @@ class StoreController extends Controller {
   public function blog() {
     if (\App\Support\ChannelScope::cur()) return $this->notFound(); // sales channel: the main site's blog is not part of it
     $posts = DB::table('posts')->where('active',true)->where(fn($q)=>$q->whereNull('published_at')->orWhere('published_at','<=',now()))->orderByDesc('published_at')->orderByDesc('id')->get();
-    return response()->view('store.blog', $this->base(['posts'=>$posts, 'title'=>'Blog | DutyFree BD', 'desc'=>'Guides and articles from DutyFree BD', 'canon'=>url('/blog')]));
+    return response()->view('store.blog', $this->base(['posts'=>$posts, 'title'=>'ব্লগ ও গাইড – পারফিউম, স্কিন কেয়ার, সিগারেট | DutyFree BD', 'desc'=>'অরিজিনাল ইমপোর্টেড পারফিউম, স্কিন কেয়ার, হেয়ার কেয়ার ও ডেইলি নিডস পণ্য বেছে নেওয়ার সহজ গাইড, টিপস ও নতুন আপডেট — DutyFree BD ব্লগে।', 'canon'=>url('/blog')]));
   }
   public function post($slug) {
     if (\App\Support\ChannelScope::cur()) return $this->notFound();
