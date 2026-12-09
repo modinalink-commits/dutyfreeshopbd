@@ -379,6 +379,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::get('/call-center/rec/{id}/download', [\App\Http\Controllers\CallCenterController::class,'recDownload'])->whereNumber('id')->middleware('throttle:60,1');
   Route::get('/call-center/history', [\App\Http\Controllers\CallCenterController::class,'history']);
   Route::get('/ai-images', [\App\Http\Controllers\AiImageController::class,'index']);
+  Route::get('/catalog-cards', [\App\Http\Controllers\CatalogCardController::class,'index']);
   Route::post('/ai-images/settings', [\App\Http\Controllers\AiImageController::class,'settings']);
   Route::post('/ai-images/process', [\App\Http\Controllers\AiImageController::class,'process']);
   Route::post('/ai-images/process-new', [\App\Http\Controllers\AiImageController::class,'processNew']);
