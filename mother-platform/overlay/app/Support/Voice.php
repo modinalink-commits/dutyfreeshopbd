@@ -78,7 +78,12 @@ class Voice
       }
       $voice = self::set('tts_voice', 'bn-IN-Wavenet-A');
       $r = Http::timeout(30)->post('https://texttospeech.googleapis.com/v1/text:synthesize?key=' . urlencode($key), ['input' => ['text' => $text], 'voice' => ['languageCode' => 'bn-IN', 'name' => $voice], 'audioConfig' => ['audioEncoding' => 'LINEAR16', 'sampleRateHertz' => 8000]]);
-      $b = base64_decode((string)$r->json('audioContent')); if (!$r->ok() || strlen($b) < 1000) return [null, 'Voice engine error ' . $r->status()]; file_put_contents($f, $b); return [$f, ''];
+      $b = base64_decode((string)$r->json('audioContent'));
+      if (!$r->ok() || strlen($b) < 1000) { // 15 Dec 2026: the Voice settings Google key answered 403 and every order call failed; try the other saved Google key before giving up
+        $g = self::googleFallback($text); if ($g[0]) return $g;
+        return [null, 'Voice engine error ' . $r->status() . ($g[1] !== '' ? ' (backup: ' . $g[1] . ')' : '')];
+      }
+      file_put_contents($f, $b); return [$f, ''];
     } catch (\Throwable $e) { return [null, 'Voice engine unreachable']; }
   }
 
