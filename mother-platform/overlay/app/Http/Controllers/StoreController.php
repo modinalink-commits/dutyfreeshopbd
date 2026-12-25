@@ -513,6 +513,14 @@ class StoreController extends Controller {
     return response()->view('store.brand', $this->base(['b'=>$b, 'items'=>$items, 'title'=>$title, 'desc'=>$desc, 'canon'=>$canon, 'noindex'=>$noindex, 'robots'=>$robots, 'keywords'=>trim((string)($b->meta_keywords ?? '')) ?: null, 'ogimg'=>$img, 'ogtitle'=>trim((string)($b->og_title ?? '')) ?: $title, 'ogdesc'=>trim((string)($b->og_description ?? '')) ?: $desc, 'crumb'=>trim((string)($b->breadcrumb_title ?? '')) ?: $name, 'alt'=>trim((string)($b->image_alt ?? '')) ?: "$name brand products"]))->header('Cache-Control','public, max-age=120');
   }
   /** /category/secondary-category */
+  /** A sub or child category whose products are all out of stock lists nothing, while its product pages still open: send the visitor one level up instead of "page not found" (/cigarette-vape/lamer, 25 Dec 2026). Null = not such a page. */
+  private function soldOutList(string $path): ?string {
+    $g = explode('/', trim(strtolower($path), '/')); if (count($g) < 2 || count($g) > 3 || !($c = $this->cats()[$g[0]] ?? null)) return null;
+    $q = fn($b) => $b->where('products.category_id', $c->id)->whereRaw(\App\Support\Slugs::subSql().' = ?', [$g[1]]);
+    if (count($g) === 3 && !$q($this->qPage())->whereNotNull('sub_sub')->distinct()->pluck('sub_sub')->contains(fn($v) => \App\Support\Slugs::slug($v, 60) === $g[2])) return null;
+    if (count($g) === 3 && $q($this->q())->exists()) return '/'.$g[0].'/'.$g[1];
+    return $q($this->qPage())->exists() ? '/'.$g[0].'/' : null;
+  }
   public function categorySub(Request $r, string $cat, string $sub) { return $this->category($r, $cat, $sub); }
   /** /category/secondary-category/product-name */
   public function productByChild(string $cat, string $sub, string $child, string $slug) { return $this->productByPath($cat, $sub, $slug, $child); }
@@ -916,6 +924,7 @@ class StoreController extends Controller {
     if (preg_match('#^public/index\.php(/.*)?$#i', $pp, $pm)) { $qs = request()->getQueryString(); return redirect(($pm[1] ?? '') !== '' ? $pm[1] : '/', 301); } // old /public/index.php/... duplicates -> clean URL (query string dropped)
     if (preg_match('#^custom/page/([a-z0-9\-]+)$#i', $pp, $cm)) return redirect('/'.$cm[1].($cm[1] === 'blog' ? '' : '/'), 301);
     if (preg_match('#^(vape|exclusive-deals|premium-cigarette|nano-cigarette|cigarettes?|cigars?)(/.*)?$#i', $pp)) return redirect('/cigarette-vape/', 301); // old tobacco category URLs -> tobacco hub (noindex)
+    if ($so = $this->soldOutList($pp)) return redirect($so, 302); // comes back by itself with the stock, so not permanent
     if ($ag = \App\Support\NotFoundWatch::handle($pp)) return redirect($ag, 301);
     return response()->view('store.missing', $this->base(['title'=>'পেজ পাওয়া যায়নি | DutyFree BD', 'desc'=>'', 'canon'=>url('/'), 'noindex'=>true]), 404);
   }

@@ -8,6 +8,8 @@ use App\Support\Domain;
  *  The visitor stays on the domain they opened; only those head tags change. Admin, API, non-HTML and any error are left alone. */
 class CanonicalHost {
   public function handle(Request $r, Closure $next) {
+    // 25 Dec 2026: every address also opened as /index.php/... with that address as its own canonical, a second copy of the whole site for Google (and the 90-second page copy could hand it to normal visitors) -> 301 to the clean address.
+    try { if (in_array($r->getMethod(), ['GET', 'HEAD'], true) && preg_match('#^/+index\.php(?:/([^?]*))?(\?.*)?$#i', $r->getRequestUri(), $m) && !preg_match('#^/*(api|webhooks)/#i', $m[1] ?? '')) return redirect()->away($r->getSchemeAndHttpHost() . '/' . ltrim($m[1] ?? '', '/') . ($m[2] ?? ''), 301); } catch (\Throwable $e) {}
     // Google was crawling store pages on mail.dutyfreebd.com (not a real storefront address; many returned 5xx) -> send them to the same path on the main domain.
     try { if ($r->isMethod('GET') && strtolower($r->getHost()) === 'mail.' . Domain::HOST && !$r->is('admin', 'admin/*', 'api/*')) return redirect()->to(Domain::main() . $r->getRequestUri(), 301); } catch (\Throwable $e) {}
     try { if ($g = \App\Support\ChannelScope::gate($r)) return $g; } catch (\Throwable $e) {} // sales channel that is not Live: private

@@ -76,4 +76,34 @@ ok('old mixed number of /meta.json untouched', (int)DB::table('not_found_log')->
 $top = App\Support\NotFoundWatch::top(50)->pluck('path')->all(); sort($top); ok('visitor list holds only what visitors met', $top === ['/a/b/abroad-google', $x], json_encode($top));
 $login(); $r = hit('GET', '/admin/seo', ['tab' => 'redirects']); $h = $r->getContent(); ok('admin page opens with the three lists', $r->getStatusCode() === 200 && str_contains($h, 'real visitors met') && str_contains($h, 'Crawler log') && str_contains($h, 'Old mixed count') && !str_contains($h, '@if') , (string)$r->getStatusCode()); if (getenv('OUT')) file_put_contents(getenv('OUT'), $h);
 $o = collect(App\Support\OfficeDepts::build())->firstWhere('id', 'seo'); ok('office board counts visitors only', str_contains(json_encode($o['kpis'], JSON_UNESCAPED_UNICODE), '২') || str_contains(json_encode($o['kpis']), '"2"'), json_encode($o['kpis'] ?? null, JSON_UNESCAPED_UNICODE)); ok('... with visitor hits in its list', str_contains(json_encode($o['insights'], JSON_UNESCAPED_UNICODE), 'gone-item (2 বার)'), json_encode($o['insights'], JSON_UNESCAPED_UNICODE));
+echo "--- second copy of the site under /index.php/\n"; Cache::flush(); if (!$K->hasMiddleware(App\Http\Middleware\CanonicalHost::class)) $K->pushMiddleware(App\Http\Middleware\CanonicalHost::class); // left out in console runs
+$raw = function (string $uri, string $m = 'GET', bool $front = true) use ($K) { // as PHP-FPM sends it: the script name stays in the address
+  $r = Request::create('https://dutyfreebd.com' . $uri, $m, [], [], [], ['HTTP_HOST' => 'dutyfreebd.com', 'HTTPS' => 'on', 'HTTP_USER_AGENT' => PHONE, 'HTTP_ACCEPT_LANGUAGE' => 'bn', 'REMOTE_ADDR' => '127.0.0.1', 'SCRIPT_NAME' => '/index.php', 'SCRIPT_FILENAME' => public_path('index.php'), 'PHP_SELF' => '/index.php']); return $K->handle($r); };
+$u3 = $old($p3);
+foreach ([['/index.php' . $u3, 'https://dutyfreebd.com' . $u3], ['/index.php', 'https://dutyfreebd.com/'], ['/index.php/', 'https://dutyfreebd.com/'], ['/index.php?utm_source=a&x=1', 'https://dutyfreebd.com/?utm_source=a&x=1'], ['/index.php' . $u3 . '?fbclid=9', 'https://dutyfreebd.com' . $u3 . '?fbclid=9'], ['/index.php//evil.example/x', 'https://dutyfreebd.com/evil.example/x']] as [$f, $t]) { $r = $raw($f); ok("$f -> 301 clean address", $r->getStatusCode() === 301 && $r->headers->get('Location') === $t, $r->getStatusCode() . ' ' . $r->headers->get('Location')); }
+$r = $raw($u3); $h = (string)$r->getContent(); ok('the clean address opens, no /index.php in its page', $r->getStatusCode() === 200 && !str_contains($h, 'index.php'), $r->getStatusCode() . ' ' . substr_count($h, 'index.php'));
+ok('a form post is not redirected', $raw('/index.php/order', 'POST')->getStatusCode() !== 301);
+ok('a webhook check is not redirected', $raw('/index.php/webhooks/none')->getStatusCode() !== 301);
+
+echo "--- category page whose products are all out of stock\n"; $logout();
+$smoke = $cat('Cigarette and Vape', 'cigarette-vape');
+DB::table('categories')->where('id', $smoke)->update(['inventory_mode' => 'STOCK_CONTROLLED']);
+$l1 = $prod('Lamer Blue', 'lamer-blue', $smoke, 'Lamer', ['stock' => 0, 'stock_status' => 'out_of_stock']); $l2 = $prod('Oris Blue', 'oris-blue', $smoke, 'Oris'); $l3 = $prod('Pine', 'pine-red', $smoke, 'x', ['sub' => null, 'stock' => 0]);
+$l4 = $prod('Oris Slim', 'oris-slim', $smoke, 'Oris', ['sub_sub' => 'Slim', 'stock' => 0]);
+Cache::flush();
+ok('its product page opens', ($r = hit('GET', '/cigarette-vape/lamer/lamer-blue'))->getStatusCode() === 200, to($r));
+ok('/cigarette-vape/lamer -> 302 to the main category', to($r = hit('GET', '/cigarette-vape/lamer')) === '302 /cigarette-vape', to($r));
+ok('/cigarette-vape/other (products without a sub category) -> 302 too', to($r = hit('GET', '/cigarette-vape/other')) === '302 /cigarette-vape', to($r));
+ok('a brand with stock still opens', hit('GET', '/cigarette-vape/oris')->getStatusCode() === 200);
+ok('a sub category that never existed stays 404', ($r = hit('GET', '/cigarette-vape/no-such-brand'))->getStatusCode() === 404, to($r));
+ok('a wrong product name in a sold-out brand stays 404', ($r = hit('GET', '/cigarette-vape/lamer/no-such-product'))->getStatusCode() === 404, to($r));
+App\Support\SeoMgr::addRedirect('/cigarette-vape/lamer', '/cigarette-vape/oris', 301, 'manual'); ok('a redirect set by hand wins', to($r = hit('GET', '/cigarette-vape/lamer')) === '301 /cigarette-vape/oris', to($r)); DB::table('seo_redirects')->where('from_path', '/cigarette-vape/lamer')->delete();
+DB::table('products')->where('id', $l1)->update(['stock' => 4]); Cache::flush(); ok('back in stock: the page opens again', ($r = hit('GET', '/cigarette-vape/lamer'))->getStatusCode() === 200, to($r));
+
+echo "--- short names of our own pages\n";
+DB::table('pages')->where('slug', 'like', 'about%')->delete(); DB::table('pages')->where('slug', 'like', 'contact%')->delete();
+DB::table('pages')->insert(['slug' => 'about-us', 'title' => 'About Us', 'body' => 'x', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+ok('/about -> 301 /about-us', to($r = hit('GET', '/about')) === '301 /about-us', to($r)); ok('/about-us/ opens', hit('GET', '/about-us/')->getStatusCode() === 200);
+ok('/contact with no such page stays 404', ($r = hit('GET', '/contact'))->getStatusCode() === 404, to($r));
+
 DB::rollBack(); Cache::flush(); echo "\n$pass passed, $fail failed\n"; exit($fail ? 1 : 0);

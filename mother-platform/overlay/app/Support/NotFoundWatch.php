@@ -55,7 +55,11 @@ class NotFoundWatch {
   /** Current address for an old one, or null. Only an exact, unique slug match counts. */
   public static function guess(string $path): ?string {
     try {
-      $segs = array_values(array_filter(explode('/', trim(strtolower(rawurldecode($path)), '/')), 'strlen')); if (count($segs) < 2 || self::junk($path)) return null;
+      $segs = array_values(array_filter(explode('/', trim(strtolower(rawurldecode($path)), '/')), 'strlen')); if (self::junk($path)) return null;
+      if (count($segs) === 1 && in_array($segs[0], ['about', 'contact', 'privacy', 'delivery', 'shipping', 'return', 'returns', 'refund', 'terms'], true)) { // short names of our own pages: /about -> /about-us/
+        $pg = DB::table('pages')->where('active', true)->where('slug', 'like', preg_replace('/^returns$/', 'return', $segs[0]) . '%')->limit(2)->pluck('slug'); return $pg->count() === 1 && $pg[0] !== $segs[0] ? '/' . $pg[0] . '/' : null;
+      }
+      if (count($segs) < 2) return null;
       $last = end($segs); if (!preg_match('/^[a-z0-9][a-z0-9\-]{2,199}$/', $last)) return null;
       $prod = DB::table('products')->where('published', true)->where('path_slug', $last)->limit(2)->get();
       if ($prod->count() === 1) return \App\Http\Controllers\StoreController::url($prod->first());
