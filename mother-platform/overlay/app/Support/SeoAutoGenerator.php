@@ -55,7 +55,7 @@ class SeoAutoGenerator {
 
   /** The fields for a record (logical name => text). Empty string = not applicable. */
   public static function generate(string $type, object $row): array {
-    $x = self::context($type, $row); $n = $x['name']; $site = self::site(); $bn = !self::latin($n); $smokeFocus = null;
+    $x = self::context($type, $row); $n = $x['name']; $site = self::site(); $bn = !self::latin($n); $smokeFocus = null; $subFocus = null;
     $nt = self::amp($n); $in = $bn ? 'বাংলাদেশে' : 'in Bangladesh';
     // SEO title (~50-60 characters where practical)
     $cand = $type === 'child' && $x['sub'] && !$bn ? ["$nt – {$x['sub']} $in | $site", "$nt $in | $site", "$nt | $site"] : ["$nt $in | $site", "$nt | $site"];
@@ -72,6 +72,17 @@ class SeoAutoGenerator {
       if ($x['cats']) $extras[] = 'Find it in ' . self::lst($x['cats']) . '.';
     }
     $desc = $base; foreach ($extras as $e) if (self::len($desc . ' ' . $e) <= 160) $desc .= ' ' . $e;
+    // Sub categories (owner 25 Dec 2026, SEO check: 219 of 250 flagged): the title says "price", which is what people search, the focus keyword is the exact phrase in the title,
+    // and a name used under several main categories carries its main category, so no two pages share a title or a description. Only facts the store states everywhere (original imported, cash on delivery, delivery across Bangladesh).
+    if ($type === 'sub' && !$bn && $x['main'] && ($x['mainSlug'] ?? '') !== 'cigarette-vape') { // cigarette pages keep their own wording below (tobacco advertising law question, 25 Dec 2026)
+      $main = self::clean((string)$x['main']); $same = mb_strtolower($main) === mb_strtolower($n);
+      $dup = !$same && DB::table('category_nodes')->where('level', 2)->where('id', '!=', $row->id)->whereRaw('lower(name) = ?', [mb_strtolower($n)])->exists();
+      $short = trim(preg_replace('/\s+and\s+(Others|Atar)$|^Personal\s+/iu', '', $main));
+      $ph = self::pick($dup ? ["$nt ($short) Price in BD", "$nt Price in BD"] : ["$nt Price in Bangladesh", "$nt Price in BD"], 66 - self::len(" | $site"));
+      $title = "$ph | $site"; $subFocus = mb_strtolower($ph);
+      $of = $same ? '' : "$main-এর ";
+      $desc = self::pick(["$ph: {$of}অরিজিনাল ইমপোর্টেড $nt, দাম দেখে অর্ডার করুন। ক্যাশ অন ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি।", "$ph: {$of}অরিজিনাল ইমপোর্টেড $nt। ক্যাশ অন ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি।", "$ph: {$of}অরিজিনাল ইমপোর্টেড $nt, ক্যাশ অন ডেলিভারি।"], 160);
+    }
     // Cigarette brand pages (owner 4 Dec 2026: organic search is the safest channel for them): searchers type "<brand> cigarette price in bangladesh", so the title and snippet say exactly that.
     // Only facts the store states everywhere (original imported, sold by the carton, cash on delivery, delivery across Bangladesh); no price numbers, so nothing can go stale.
     $smoke = $type === 'brand' ? ($x['cats'] && count(preg_grep('/cigarette|vape/i', $x['cats'])) === count($x['cats'])) : (in_array($type, ['sub', 'child'], true) && ($x['mainSlug'] ?? '') === 'cigarette-vape');
@@ -85,7 +96,7 @@ class SeoAutoGenerator {
       if (!$generic) $smokeFocus = mb_strtolower($n) . ' cigarette price in bangladesh';
     }
     // focus keyword + keywords (short, human, no repetition)
-    $nl = mb_strtolower($n); $focus = $bn ? "$n বাংলাদেশ" : ($smokeFocus ?? "$nl bangladesh");
+    $nl = mb_strtolower($n); $focus = $bn ? "$n বাংলাদেশ" : ($smokeFocus ?? $subFocus ?? "$nl bangladesh");
     $kw = [$nl]; if ($type === 'sub' || $type === 'child') { if ($x['sub'] && $type === 'child') $kw[] = mb_strtolower($x['sub']); if ($x['main']) $kw[] = mb_strtolower($x['main']); }
     $kw[] = $bn ? "$n বাংলাদেশ" : "$nl bangladesh"; $kw[] = $bn ? "$n দাম" : "$nl price in bangladesh";
     foreach (array_slice($x['kids'], 0, 2) as $k) $kw[] = mb_strtolower($k);

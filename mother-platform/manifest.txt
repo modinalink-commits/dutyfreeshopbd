@@ -2093,3 +2093,4 @@ public/pwa/logo-240-v4.png
 public/brand/logo-white-v4.webp
 app/Support/UrlKeeper.php
 database/migrations/2026_12_25_100000_not_found_people_and_bots.php
+database/migrations/2026_12_25_120000_sub_category_seo_price_titles.php
