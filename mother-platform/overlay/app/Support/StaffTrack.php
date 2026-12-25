@@ -27,7 +27,7 @@ class StaffTrack {
 
   public static function label(string $type): string {
     static $x = ['status_changed' => 'Status Changed', 'order_created' => 'Order Created', 'order_edited' => 'Order Edited', 'discount_line_changed' => 'Discount Changed', 'courier_changed' => 'Courier Changed', 'courier_assigned' => 'Courier Assigned',
-      'consignment_changed' => 'Tracking / Consignment Changed', 'payment_verified' => 'Payment Verified', 'payment_rejected' => 'Payment Rejected', 'payment_submitted' => 'Payment Added', 'payment_settled' => 'Payment Status Changed', 'payment_request_sent' => 'Payment Request Sent',
+      'consignment_changed' => 'Tracking / Consignment Changed', 'payment_verified' => 'Payment Verified', 'payment_rejected' => 'Payment Rejected', 'payment_unverified' => 'Payment Unverified (was verified)', 'payment_submitted' => 'Payment Added', 'payment_settled' => 'Payment Status Changed', 'payment_request_sent' => 'Payment Request Sent',
       'note_added' => 'Internal Note Added', 'call_started' => 'Call Made', 'invoice_printed' => 'Invoice Printed', 'label_printed' => 'Label Printed', 'order_scheduled' => 'Order Scheduled', 'schedule_cancelled' => 'Schedule Cancelled', 'marked_duplicate' => 'Marked Duplicate',
       'duplicate_unmarked' => 'Duplicate Unmarked', 'duplicate_linked' => 'Duplicate Linked', 'return_received' => 'Return Received', 'pathao_outcome' => 'Pathao Outcome', 'pathao_invoice' => 'Pathao Invoice', 'courier_note' => 'Courier Note', 'courier_flag' => 'Courier Flag',
       'delivery_outcome' => 'Delivery Outcome', 'late_followup' => 'Late Follow-up', 'late_delivery' => 'Late Delivery Flag', 'billing_flag' => 'Billing Flag'];

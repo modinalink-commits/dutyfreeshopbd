@@ -98,6 +98,28 @@ class OrderPaymentController extends Controller {
     foreach (['public', 'local'] as $d) { $disk = \Illuminate\Support\Facades\Storage::disk($d); if ($disk->exists($f)) return response()->file($disk->path($f)); }
     abort(404);
   }
+  /** Owner-only correction of a payment verified by mistake: Verified -> Rejected (or back to Pending). The row and its history stay; Paid/Due are re-derived from the ledger; the order stage is never moved. */
+  public function revoke(Request $r, $pid) {
+    $this->can();
+    abort_unless(ManualPaymentController::canVerify(), 403, 'Only Mohammad Faruk can change a verified payment.');
+    $d = $r->validate(['to' => 'required|in:rejected,pending', 'reason' => 'required|string|max:200', 'note' => 'nullable|string|max:300']);
+    $p = DB::table('order_payments')->find($pid); abort_unless($p, 404);
+    if ($p->status !== 'verified') return back()->with('bad', 'Only a verified payment can be edited this way (this one is '.$p->status.').');
+    if ($p->cod_direct || ($p->partial_parcel ?? false)) return back()->with('bad', 'This is a COD-direct / partial-parcel payment: it already changed the courier COD, so it cannot be reversed here. Tell the developer.');
+    $o = DB::table('orders')->find($p->order_id); abort_unless($o, 404); $u = Auth::user();
+    $to = $d['to']; $why = trim($d['reason']).(trim((string)($d['note'] ?? '')) !== '' ? ' · '.trim($d['note']) : '');
+    DB::transaction(function () use ($pid, $p, $o, $to, $why, $u) {
+      DB::table('order_payments')->where('id', $pid)->where('status', 'verified')->update($to === 'rejected'
+        ? ['status' => 'rejected', 'reject_reason' => mb_substr('Verified by mistake: '.$why, 0, 200), 'verified_by' => $u->name, 'verified_at' => now(), 'updated_at' => now()]
+        : ['status' => 'pending', 'reject_reason' => null, 'verified_by' => null, 'verified_at' => null, 'updated_at' => now()]);
+      self::recalc((int)$o->id);
+      $left = (float)DB::table('order_payments')->where('order_id', $o->id)->where('status', 'verified')->sum('amount');
+      if ($left <= 0) DB::table('orders')->where('id', $o->id)->update(['pay_status' => $to === 'rejected' ? 'Rejected' : 'Verification Pending', 'pay_by' => null, 'pay_at' => null, 'updated_at' => now()]);
+    });
+    $n = DB::table('orders')->find($o->id);
+    OrderActivity::log((int)$o->id, 'payment_unverified', 'verified', $to, 'Payment '.($to === 'rejected' ? 'rejected' : 'unverified (back to pending)').' after wrong approval: '.$p->method.' ৳'.number_format($p->amount).' for '.$o->invoice.' · Reason: '.$why.' · Paid ৳'.number_format((float)$o->paid_total).' → ৳'.number_format((float)$n->paid_total).' · Order status unchanged ('.$o->status.')', ['payment_id' => (int)$pid, 'was' => 'verified', 'now' => $to]);
+    return back()->with('ok', 'Payment '.($to === 'rejected' ? 'rejected' : 'moved back to Pending').'. Paid ৳'.number_format((float)$n->paid_total).', Due ৳'.number_format(max(0, (float)$n->total - (float)$n->paid_total)).'. Order status was not changed.');
+  }
   public function act(Request $r, $pid, $mode) {
     $this->can();
     $p = DB::table('order_payments')->find($pid); abort_unless($p && in_array($mode, ['verify', 'reject']), 404);

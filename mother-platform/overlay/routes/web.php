@@ -634,6 +634,7 @@ Route::middleware(['auth', \App\Http\Middleware\ModulePermission::class, \App\Ht
   Route::post('/manual-payments/entry', [\App\Http\Controllers\OrderPaymentController::class,'store']);
   Route::get('/manual-payments/entry/{pid}/proof', [\App\Http\Controllers\OrderPaymentController::class,'proof'])->whereNumber('pid');
   Route::post('/manual-payments/entry/{pid}/{mode}', [\App\Http\Controllers\OrderPaymentController::class,'act'])->whereNumber('pid')->where('mode','verify|reject');
+  Route::post('/manual-payments/entry/{pid}/revoke', [\App\Http\Controllers\OrderPaymentController::class,'revoke'])->whereNumber('pid');
   Route::get('/manual-payments/count', [\App\Http\Controllers\ManualPaymentController::class,'count']);
   Route::post('/manual-payments/mismatch-ok/{oid}', [\App\Http\Controllers\ManualPaymentController::class,'mismatchOk'])->whereNumber('oid');
   Route::post('/manual-payments/courier-informed/{oid}', [\App\Http\Controllers\ManualPaymentController::class,'courierInformed'])->whereNumber('oid');
