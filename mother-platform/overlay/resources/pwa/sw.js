@@ -3,7 +3,7 @@ const VER = '__VER__';
 const SHELL = 'dfbd-shell-' + VER;
 const IMG = 'dfbd-img-v1';
 const OFFLINE = '/offline';
-const PRECACHE = [OFFLINE, '/pwa/icon-192.png', '/pwa/logo-240-v3.png'];
+const PRECACHE = [OFFLINE, '/pwa/icon-192-v4.png', '/pwa/logo-240-v4.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(PRECACHE); }));
@@ -49,7 +49,7 @@ self.addEventListener('push', function (e) {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'DutyFreeBD', body: e.data ? e.data.text() : '' }; }
   var opts = {
     body: d.body || '',
-    icon: d.icon || '/pwa/icon-192.png',
+    icon: d.icon || '/pwa/icon-192-v4.png',
     badge: '/pwa/badge-96.png',
     image: d.image || undefined,
     tag: d.tag || undefined,

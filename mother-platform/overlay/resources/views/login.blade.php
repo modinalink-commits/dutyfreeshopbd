@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head>@include('bn_font')<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Sign in · DutyFreeBD Control Center</title><link rel="icon" href="/pwa/icon-192.png">
+<!doctype html><html lang="en"><head>@include('bn_font')<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Sign in · DutyFreeBD Control Center</title><link rel="icon" href="/pwa/icon-192-v4.png">
 <style>
 :root{--o:#F95505;--n:#0C161F}
 *{box-sizing:border-box}html,body{height:100%}

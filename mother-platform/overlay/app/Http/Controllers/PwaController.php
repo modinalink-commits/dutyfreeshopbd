@@ -27,13 +27,13 @@ class PwaController extends Controller
       'theme_color' => '#0C161F',
       'categories' => ['shopping'],
       'icons' => [
-        ['src' => '/pwa/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-        ['src' => '/pwa/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
-        ['src' => '/pwa/maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ['src' => '/pwa/icon-192-v4.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+        ['src' => '/pwa/icon-512-v4.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+        ['src' => '/pwa/maskable-512-v4.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
       ],
       'shortcuts' => [
-        ['name' => 'My Orders', 'short_name' => 'Orders', 'url' => '/account/orders', 'icons' => [['src' => '/pwa/icon-192.png', 'sizes' => '192x192']]],
-        ['name' => 'Track Order', 'short_name' => 'Track', 'url' => '/track', 'icons' => [['src' => '/pwa/icon-192.png', 'sizes' => '192x192']]],
+        ['name' => 'My Orders', 'short_name' => 'Orders', 'url' => '/account/orders', 'icons' => [['src' => '/pwa/icon-192-v4.png', 'sizes' => '192x192']]],
+        ['name' => 'Track Order', 'short_name' => 'Track', 'url' => '/track', 'icons' => [['src' => '/pwa/icon-192-v4.png', 'sizes' => '192x192']]],
       ],
     ];
     return response(json_encode($m, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 200, ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'public, max-age=3600']);

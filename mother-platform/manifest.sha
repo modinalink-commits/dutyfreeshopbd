@@ -4,7 +4,7 @@ fe43f8b6cb422cca81ee18b74d3972f77e7852de database/migrations/2026_10_31_000001_m
 c27f37f899df16eadf87db86f8fd8fe44bbc2f1f app/Http/Controllers/AdminController.php
 242316b2ef0a0967e6815e39fcbc7377349fdc17 app/Console/Commands/MotherInstall.php
 9bca9844ae74c50b07ee3f58a7fbbbffe08f9324 resources/views/layout.blade.php
-ab32f708860f9fa43ffb3bfc90409f6d85325748 resources/views/login.blade.php
+15f2d166f338f8268c3f754c33e151cff4c32658 resources/views/login.blade.php
 d5089ad7dbeda3b5cb932ef70ea0d5b1dbd78180 resources/views/dashboard.blade.php
 758df08a707a24c3bee9e31d836566a88c86a0cd resources/views/orders.blade.php
 b1ddec1c4dc13f696c2eb1c431f331bada24d514 resources/views/admin/orders/partials/status-tabs.blade.php
@@ -53,7 +53,7 @@ e92c5075c5266882f35b3a3e18bfe14f44d16178 resources/views/report_details.blade.ph
 03d797d8a164509d198bf294374b87f67071c968 app/Console/Commands/MotherSyncFeed.php
 69fea07d5dc90ef812b3d8f9d79c2109de84bdfd app/Console/Commands/MotherGuard.php
 370d17a958490e616136b264d1e7039a7f3cd01e app/Http/Controllers/StoreController.php
-dfe9a6890c2da1ea0be1800e69306c52095e5ebf resources/views/store/layout.blade.php
+252949038d19ed2f826a14979ccf05e3aedc9390 resources/views/store/layout.blade.php
 50e76886a62fb91c95651e7d892e7c3a87de2013 resources/views/store/card.blade.php
 4a5eb7ee8d7960886fcb97c690bbb604ec69eb1f resources/views/store/home_sec.blade.php
 61e9469dc6103d23adbfd8bd8f4da8c1658dc979 resources/views/store/home.blade.php
@@ -115,7 +115,7 @@ d12347a9cf32eb078cee4c7af3033c741868e269 public/pay/ebl.png
 7da9749c724f15b03dcd131fae2e9544804eba31 public/pay/bkash.png
 a757009ad517bc95d5b0e08c9f87c8ff919a3fd5 public/pay/nagad.png
 fbcb7fa86e1c184e62fd574d62e035ff3cb3fba8 app/Console/Commands/MotherCourierSync.php
-cb85813584b321c8bdb5b96e0cd22baa77239f81 resources/views/store/success.blade.php
+f667bcd1e0c48a50323f9564a352e083b03f0cbd resources/views/store/success.blade.php
 a006dcab65cbc6725064eb3520c9700b98e1f634 resources/views/store/invoice.blade.php
 8043598b77cf53d5b5ca783630ebbab6d74a301a app/Http/Controllers/CheckoutLookupController.php
 c3031e77b500dff351e6414514861a1476fca325 app/Support/CustomerIntel.php
@@ -195,12 +195,12 @@ bcd3f94d5be86dee0667d546c4c189bdedfc0aa1 public/js/df-export.js
 eeabc74ba74e075cdec7a02389cdd3e230b86ea3 app/Support/Seo.php
 378ac5fb2098cd4b2f4d6a04a53e57d33846a86f resources/views/store/zoom.blade.php
 6151f41455dfd0d4ca95474718eece991d8804a3 config/trustedproxy.php
-af44173bbd44837b1b621a1a95c7d2a5c675dd6a app/Http/Controllers/PwaController.php
-1a1800811734061362508298ae044b83962b3426 resources/pwa/sw.js
-54dc21a4048ac3807ffc32f686487acc66eaba2e resources/views/store/offline.blade.php
-557ff18888855d47bcd276777c063ba6e9756083 resources/views/store/pwa.blade.php
-ebde3f5edad990389a05df56f9c90873a48e4e06 resources/views/store/pwa_head.blade.php
-79af9b6065bcb4c89a40364d082d37c972d9feb8 resources/views/store/pwa_splash.blade.php
+59ee2016bccd6d4396c43065c2f44b28ee6e19ca app/Http/Controllers/PwaController.php
+7bf88f14eadbf350bae8f202ca6f6d9f3b7d2e0e resources/pwa/sw.js
+57202ba903081564bb5bb0e3746802e831ab311c resources/views/store/offline.blade.php
+2a226a02de7ff0dc6aed8eaece5353c06abd977e resources/views/store/pwa.blade.php
+787857291598214ac01c743461a3efee500f47dc resources/views/store/pwa_head.blade.php
+a64e1ef8dba633612124240144cbeb6eee87d0d2 resources/views/store/pwa_splash.blade.php
 f0dd3590e5f5cae8358a0db6474c37593bd6db40 resources/views/store/minicart.blade.php
 3bb16aa0de8c627c4de10455a81e29aafa1879fa public/pwa/icon-192.png
 c94a778fefb027fc04d7101883ca0bf17fd7a5ec public/pwa/icon-512.png
@@ -216,7 +216,7 @@ dd75d5b8954856426c056ebfd361490b71bdf1cf app/Http/Controllers/PushAdminControlle
 9fe34dd7e520501a1b69409239e4bb1058ae7af8 app/Console/Commands/MarineAis.php
 74cfde5954e97bd4fec74d1dd985a896ac475f8d app/Console/Commands/MarineWeather.php
 ff40461167d5b96fc0172d39dcd199e6b29e9a64 database/migrations/2026_11_01_000001_push_notifications.php
-0819c7eaa09cbd487f1dd1f45239004b319fb583 resources/views/push_admin.blade.php
+aba6b3f0277898c92e653f471152eaa987da6d6b resources/views/push_admin.blade.php
 3b627561ad41fbdc0c97f1b8d782902502f623a8 app/Http/Controllers/DeployController.php
 b638c69dfec3a9f2b308525811fc9cc207a0460a resources/views/deploy.blade.php
 f17c7f3236aa8f05fbb87581f19a9d6daf813348 app/Support/Deployer.php
@@ -272,7 +272,7 @@ cfa1bcbe635a24b6a18e893ce0c133bca4a7d836 resources/views/winback.blade.php
 8b8b3314e10cf32964a5a91a17fcf4a041e70513 public/favicon-16x16.png
 a76efe9ef25fbedb2748704f4f90fafa514087e3 public/favicon-32x32.png
 d5bb76c37e6cc436dca7ba5522fa9a4156394c3d public/favicon-48x48.png
-ecee6e2b1941abdeb0f16a8e877fe7b38d4250c7 public/apple-touch-icon.png
+1a11feba27e9f53aad268cafad20bef5693fc466 public/apple-touch-icon.png
 3bb16aa0de8c627c4de10455a81e29aafa1879fa public/android-chrome-192x192.png
 c94a778fefb027fc04d7101883ca0bf17fd7a5ec public/android-chrome-512x512.png
 bcde0b74803c5e40b5f84c0569606e2ac90bd589 resources/views/favicon_head.blade.php
@@ -538,7 +538,7 @@ fecebf592d22879c0ba556660aa82406bd2082a1 resources/views/store/globe2.blade.php
 f55afc16f82d6a04be52ecbb56108e7edfad381a resources/views/store/globe_preview2.blade.php
 8e271db67537efbe96e339b566f81f29cedf690d resources/views/store/airport.blade.php
 1fbc0f5c7089cee40ffa1a887a7036e4ae851d55 resources/views/store/airport_preview.blade.php
-58f28336646d357178ba363dc032d3836ad99ca5 resources/views/store/deal_bp2.blade.php
+931071fb6979b744c6d456127d25eac1dfedbdbe resources/views/store/deal_bp2.blade.php
 c8f049dea002a346f31f75e81881257f3a3ed77a resources/views/store/deal_preview.blade.php
 d06e9f2080824b2834c98779c1a37b1c07804d05 database/migrations/2026_11_04_000060_winback_next_sms_at.php
 35ade3c30d18b0e1efb68ca0e7095f72542c7882 resources/views/settings_ui.blade.php
@@ -2085,3 +2085,9 @@ b5fe3d137a5c967cbcea7b91a2a1b3e60124c75e database/migrations/2026_12_04_160000_i
 9d17df33bf29c057e41e911cd576125919765c1a database/migrations/2026_12_09_140000_official_facebook_pages_page.php
 609766b0f56d137c7a820947608aa5d4a9b6ee1d database/migrations/2026_12_09_160000_fix_product_name_typos.php
 2e3ac4b4f7c03aa7d135097790909821a62c610e database/migrations/2026_12_09_170000_catalog_taxonomy_fixes.php
+dfd0666735756b2ef22fb2e7c119fe021073d312 public/pwa/icon-192-v4.png
+1c962c9ee4d2715d1651d3faae1e8fcf72e5894c public/pwa/icon-512-v4.png
+6b55341c5866db1f00ae6b6b82934fd638707995 public/pwa/maskable-512-v4.png
+1a11feba27e9f53aad268cafad20bef5693fc466 public/pwa/apple-touch-180-v4.png
+71d5e70c831e0676141e7bfc4a94505d45a0d5c4 public/pwa/logo-240-v4.png
+9d880c5429cd2bf2d3f1fbceadc01608f5c60f88 public/brand/logo-white-v4.webp

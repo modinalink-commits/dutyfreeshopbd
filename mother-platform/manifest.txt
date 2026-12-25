@@ -2085,3 +2085,9 @@ database/migrations/2026_12_08_150000_remove_old_hotline_backup.php
 database/migrations/2026_12_09_140000_official_facebook_pages_page.php
 database/migrations/2026_12_09_160000_fix_product_name_typos.php
 database/migrations/2026_12_09_170000_catalog_taxonomy_fixes.php
+public/pwa/icon-192-v4.png
+public/pwa/icon-512-v4.png
+public/pwa/maskable-512-v4.png
+public/pwa/apple-touch-180-v4.png
+public/pwa/logo-240-v4.png
+public/brand/logo-white-v4.webp
