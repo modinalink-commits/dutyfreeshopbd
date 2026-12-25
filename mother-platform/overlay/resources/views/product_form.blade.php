@@ -10,7 +10,7 @@
   $varList = old('v', $vars);
   $hasVar = old('has_variants', count($varList) ? 1 : 0);
   $descRaw = (string)old('description', $p->description ?? ($ai['description'] ?? ''));
-  $descHtml = \App\Support\Html::isHtml($descRaw) ? \App\Support\Html::clean($descRaw) : nl2br(e($descRaw));
+  $descHtml = \App\Support\Html::isHtml($descRaw) ? \App\Support\Html::clean($descRaw) : nl2br(e($descRaw, false));
 @endphp
 <style>
 .pf{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;max-width:1180px}
