@@ -13,7 +13,7 @@
     if (!empty($bt[$n])) $fin = (float)$bt[$n]['total']; elseif (!\App\Support\BundlePricing::ready() && ($tp = (float)($p->{'buy'.$n.'_price'} ?? 0)) > 0 && $tp < $lst) $fin = $tp; elseif (!\App\Support\BundlePricing::ready() && $bpct > 0 && $n >= $bmin) $fin = round($lst * (1 - $bpct / 100), 2); // 17 Nov 2026: with Bundle Pricing active it is the only source of pack offers; a pack it refuses (protected margin) must not be shown from the Discount Center rule
     if ($fin <= 0 || $fin >= $lst) continue;
     $sv = $lst - $fin; $pc = round($sv / $lst * 100, 1);
-    $bundles[] = ['n'=>$n, 'fin'=>$fin, 'save'=>$sv, 'pct'=>rtrim(rtrim(number_format($pc, 1), '0'), '.')]; }
+    $bundles[] = ['n'=>$n, 'fin'=>$fin, 'was'=>$lst, 'save'=>$sv, 'pct'=>rtrim(rtrim(number_format($pc, 1), '0'), '.')]; }
   $msgLink = $s['pp_messenger'] ?: 'https://wa.me/'.$wa.'?text='.rawurlencode('আমি এই পণ্যটি অর্ডার করতে চাই: '.$p->name.' ('.$code.') '.$canon);
   $side = $rel->take(5); $bottom = $rel->slice(5, 6); if ($bottom->count() < 6) $bottom = $rel->take(6);
 @endphp
@@ -71,6 +71,10 @@
 .pi .bq .bo .sv,.pi .bq .bo.t2 .sv,.pi .bq .bo.t3 .sv,.pi .bq .bo.t4 .sv,.pi .bq .bo.t5 .sv{background:#FFF3EA;color:var(--o)}
 .pi .bq .bo.on,.pi .bq .bo.t2.on,.pi .bq .bo.t3.on,.pi .bq .bo.t4.on,.pi .bq .bo.t5.on{background:#FFF3EA;border-color:var(--o);box-shadow:inset 0 0 0 1px var(--o)}
 .pi .bsum{border-color:#FDC2A5;border-style:solid;border-radius:12px}
+.bq .bo{flex-direction:column;align-items:stretch;justify-content:center;gap:6px;height:auto;min-height:64px;padding:9px 10px;text-align:left}
+.bq .bo .r1{display:flex;align-items:center;justify-content:space-between;gap:6px}.bq .bo .r2{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.bq .bo .r2 strong{font-size:16px;font-weight:800;color:#0B1723;white-space:nowrap}.bq .bo .r2 s{font-size:11.5px;color:#6B7280;white-space:nowrap}
+.bq .bo .sv{font-size:11.5px;padding:2px 6px}.bq .bo b{font-size:14px}
 .pi .cm a,.cm a{border-color:#FDC2A5}
 .ptb{border-color:#FDC2A5;border-radius:16px}
 .pp .rsx{border-color:#FDC2A5}
@@ -93,7 +97,7 @@
 <div class="bnl"><span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>BUNDLE &amp; SAVE</span></div>
 <div class="bq" role="radiogroup" aria-label="Bundle and save">
 @foreach($bundles as $b)
-<button type="button" class="bo t{{ $b['n'] }}" role="radio" aria-checked="false" data-n="{{ $b['n'] }}" data-fin="{{ $b['fin'] }}" data-save="{{ $b['save'] }}"><b>Buy {{ $b['n'] }}</b><i class="dv"></i><span class="sv">Save Tk {{ number_format($b['save']) }}</span></button>
+<button type="button" class="bo t{{ $b['n'] }}" role="radio" aria-checked="false" data-n="{{ $b['n'] }}" data-fin="{{ $b['fin'] }}" data-save="{{ $b['save'] }}"><span class="r1"><b>Buy {{ $b['n'] }}</b><span class="sv">Save Tk {{ number_format($b['save']) }}</span></span><span class="r2"><strong>Tk {{ number_format($b['fin']) }}</strong><s>Tk {{ number_format($b['was']) }}</s></span></button>
 @endforeach
 </div>
 <div class="bsum" id="bsum" hidden><span>Bundle Price: <b id="bpr"></b></span><span>You Save: <b id="bsv"></b></span></div>
