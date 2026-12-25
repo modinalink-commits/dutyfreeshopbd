@@ -51,6 +51,7 @@ echo "$ARG" | grep -Eq '^[0-9a-f]{40}$' || fail "bad ref"
 REF="$ARG"; R="https://raw.githubusercontent.com/modinalink-commits/dutyfreeshopbd/$REF/mother-platform"
 ID="$(date +%Y%m%d-%H%M%S)-$(echo "$REF" | cut -c1-7)"; REL="/srv/releases/$ID"
 setst "building $ID"; stg Downloading 3; log "release $ID (from $(basename "$CUR"))"
+MARK="$D/chown.mark"; : > "$MARK" # time marker: only cache folders touched after this moment need their owner fixed before the switch
 
 log "1/9 copy live release"
 mkdir -p "$REL" && cp -a "$CUR/." "$REL/" || fail "copy"
@@ -125,8 +126,16 @@ php artisan mother:install || log "   (install step reported a problem, continui
 
 log "6/9 optimise caches"; stg Building 65
 php artisan config:cache && php artisan route:cache && php artisan view:cache || fail "cache build"
+log "   caches built"
 php -r 'foreach(glob("storage/framework/views/*.php") as $f){ try{ token_get_all(file_get_contents($f), TOKEN_PARSE); }catch(\Throwable $e){ echo "   VIEWLINT FAIL ".$f." ".$e->getMessage()."\n"; } }' # one php process instead of one per compiled view
-chown -R www-data:www-data "$REL/bootstrap/cache" /srv/shared/storage 2>/dev/null
+log "   compiled views checked"
+# 25 Dec 2026: the full "chown -R /srv/shared/storage" walked every cache file and held the deploy for minutes.
+# Before the switch only what this deploy wrote is fixed (compiled views, logs, bootstrap cache, cache folders touched since the marker);
+# the full pass still runs, in the background at low priority, after the release is live. umask 000 above keeps root-written files writable meanwhile.
+T0=$(date +%s)
+chown -R www-data:www-data "$REL/bootstrap/cache" /srv/shared/storage/framework/views /srv/shared/storage/logs 2>/dev/null
+find /srv/shared/storage/framework/cache -maxdepth 3 -type d -newer "$MARK" -exec chown -R www-data:www-data {} + 2>/dev/null
+log "   ownership fixed in $(( $(date +%s) - T0 ))s (views, logs, bootstrap cache, cache folders touched by this deploy)"
 
 log "7/9 health check on the NEW release (not live yet)"; stg Testing 72
 su -s /bin/sh www-data -c "cd $REL && exec php -S 127.0.0.1:8099 -t public public/index.php" >"$D/hc-server.log" 2>&1 9>&- &
@@ -151,5 +160,6 @@ if [ "$LC" != 0 ]; then
 fi
 # keep the newest 3 releases (live + previous always)
 ls -1dt /srv/releases/* 2>/dev/null | tail -n +4 | while read -r old; do [ "$old" != "$(readlink -f /srv/app)" ] && [ "$old" != "$CUR" ] && rm -rf "$old"; done
+( nice -n 19 chown -R www-data:www-data /srv/shared/storage ) >/dev/null 2>&1 9>&- & # full ownership pass, off the deploy clock
 log "DONE: $ID is live. Previous release kept for rollback: $(basename "$CUR")"
 setst "ok: $ID live"
