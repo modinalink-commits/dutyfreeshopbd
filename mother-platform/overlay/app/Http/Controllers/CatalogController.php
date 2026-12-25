@@ -117,11 +117,12 @@ class CatalogController extends Controller {
       $dm = \App\Support\ProductMatchingService::strong(['name'=>$row['name'], 'sku'=>$row['sku'], 'brand'=>$row['brand_id'] ? DB::table('brands')->where('id', $row['brand_id'])->value('name') : null]);
       if ($dm) return back()->withInput(array_merge($r->except(['description', '_token']), ['dup_ok'=>'1']))->withErrors(['name'=>'Possible duplicate: '.implode('; ', array_map(fn($m) => $m['name'].' ('.($m['sku'] ?: 'no SKU').', '.$m['status'].')', $dm)).'. If this is a different product, press Save again.']);
     }
-    // URL slug, unique inside main category + sub category
-    $base = \App\Support\Slugs::slug(($d['slug'] ?? null) ?: $row['name']) ?: 'product';
+    // URL slug, unique inside main category + sub category. 25 Dec 2026: an existing address stays exactly as it is unless someone types another one (slug() cuts at 80 characters, so every save used to shorten long addresses and Google's link died).
+    $typed = trim((string)($d['slug'] ?? '')); $keep = $old && !empty($old->path_slug) && ($typed === '' || $typed === (string)$old->path_slug);
+    $base = $keep ? (string)$old->path_slug : (\App\Support\Slugs::slug($typed ?: $row['name']) ?: 'product'); $urlWas = $old ? \App\Support\UrlKeeper::before([$id]) : [];
     $subSlug = \App\Support\Slugs::subSlug($row['sub']); $slug = $base; $i = 2;
-    while (DB::table('products')->where('category_id', $row['category_id'])->when($id, fn($q) => $q->where('id', '!=', $id))->whereRaw(\App\Support\Slugs::subSql().' = ?', [$subSlug])->where('path_slug', $slug)->exists()) $slug = $base.'-'.$i++;
-    $row['slug'] = $base; $row['path_slug'] = $slug;
+    while (DB::table('products')->where('category_id', $row['category_id'])->when($id, fn($q) => $q->where('id', '!=', $id))->whereRaw(\App\Support\Slugs::subSql().' = ?', [$subSlug])->where('path_slug', $slug)->exists()) $slug = rtrim(substr($base, 0, 115), '-').'-'.$i++;
+    $row['slug'] = $keep && !empty($old->slug) ? $old->slug : $base; $row['path_slug'] = $slug;
     // publish state
     $act = $d['act'] ?? 'publish';
     $pub = $act === 'draft' ? false : ($act === 'publish' && !$id ? true : (($d['status'] ?? ($old && $old->published ? 'published' : 'draft')) === 'published'));
@@ -150,6 +151,7 @@ class CatalogController extends Controller {
       $was = $old ? (bool)$old->published : false;
       if ($pub !== $was) DB::table('product_status_logs')->insert(['product_id'=>$id, 'user_id'=>Auth::id(), 'user_name'=>Auth::user()->name, 'action'=>$pub ? 'Published' : 'Unpublished', 'created_at'=>now(), 'updated_at'=>now()]);
     });
+    if ($urlWas) \App\Support\UrlKeeper::after($urlWas, 'product'); // address really changed (other category, sub category or a typed slug): 301 from the old one
     try { if (\App\Support\SinglePacket::auto()) \App\Support\SinglePacket::sync((int)$id); } catch (\Throwable $e) {} // Single Packet twin follows the carton product
     try { if ($bpOn) { \App\Support\BundlePricing::sync([(int)$id]); if ($old && $bpOld !== $bpRule) \App\Support\ProfitFloor::audit('Bundle rule changed', 'Product '.$row['name'], ['rule'=>$bpOld], ['rule'=>$bpRule, 'by'=>Auth::user()->name ?? null]); } } catch (\Throwable $e) { report($e); }
     try { if ($old && (int)$old->stock !== (int)$row['stock']) { $d0 = \App\Support\Costing::sync((int)$id); if ($d0 !== 0) \App\Support\Procure::audit('costing.manual_adjustment', 'Manual stock edit: '.$row['name'], ['stock'=>(int)$old->stock], ['stock'=>(int)$row['stock'], 'batches_adjusted'=>$d0, 'by'=>Auth::user()->name ?? null]); } elseif (!$old && (int)$row['stock'] > 0) \App\Support\Costing::sync((int)$id); } catch (\Throwable $e) { report($e); }

@@ -14,6 +14,17 @@ class Slugs {
   /** SQL that yields the same slug as subSlug() for the products.sub column. */
   public static function subSql(): string { return "coalesce(nullif(trim(both '-' from regexp_replace(lower(coalesce(sub,'')), '[^a-z0-9]+', '-', 'g')), ''), 'other')"; }
   private static function key($cat, $sub, $slug): string { return ($cat ?? 0).'|'.self::subSlug($sub).'|'.$slug; }
+  /** After products moved into another category: only one that meets a namesake there gets a number at the end, all others keep their last part. */
+  public static function fixClashes(array $ids): int {
+    $n = 0;
+    foreach (array_chunk($ids, 1000) as $c) foreach (DB::table('products')->whereIn('id', $c)->whereNotNull('path_slug')->orderBy('id')->get(['id','category_id','sub','path_slug']) as $p) {
+      $q = fn($s) => DB::table('products')->where('category_id', $p->category_id)->where('id', '!=', $p->id)->whereRaw(self::subSql().' = ?', [self::subSlug($p->sub)])->where('path_slug', $s)->exists();
+      $s = $p->path_slug; $i = 2; while ($q($s)) $s = rtrim(substr($p->path_slug, 0, 115), '-').'-'.$i++;
+      if ($s !== $p->path_slug) { DB::table('products')->where('id', $p->id)->update(['path_slug'=>$s]); $n++; }
+    }
+    if (DB::table('products')->whereIn('id', array_slice($ids, 0, 1000))->whereNull('path_slug')->exists()) self::assignAll();
+    return $n;
+  }
   /** Give every product without a URL slug a unique one inside its category + secondary category. */
   public static function assignAll(): int {
     $used = [];

@@ -2091,3 +2091,5 @@ public/pwa/maskable-512-v4.png
 public/pwa/apple-touch-180-v4.png
 public/pwa/logo-240-v4.png
 public/brand/logo-white-v4.webp
+app/Support/UrlKeeper.php
+database/migrations/2026_12_25_100000_not_found_people_and_bots.php

@@ -73,7 +73,13 @@ class TaxonomyController extends Controller {
       if (DB::table('categories')->where('slug', $slug)->when($id, fn($q) => $q->where('id', '!=', $id))->exists()) return $this->err('This slug is already used by another category.');
       if (DB::table('categories')->whereRaw('lower(name) = ?', [mb_strtolower($name)])->whereNull('parent_id')->when($id, fn($q) => $q->where('id', '!=', $id))->exists()) return $this->err('A main category with this name already exists.');
       $row = ['name' => $name, 'slug' => $slug, 'image' => $img, 'description' => $desc, 'active' => $act, 'show_home' => $home, 'updated_at' => $now];
-      if ($id) { abort_unless(DB::table('categories')->where('id', $id)->exists(), 404); if (isset($d['position'])) $row['position'] = (int)$d['position']; DB::table('categories')->where('id', $id)->update($row); }
+      if ($id) { $was = DB::table('categories')->where('id', $id)->first(['slug']); abort_unless($was, 404); if (isset($d['position'])) $row['position'] = (int)$d['position'];
+        $moved = $was->slug && $was->slug !== $slug; $ids = $moved ? DB::table('products')->where('category_id', $id)->pluck('id') : collect(); $urlWas = \App\Support\UrlKeeper::before($ids); DB::table('categories')->where('id', $id)->update($row);
+        if ($moved) { // 25 Dec 2026: old category, sub category and product addresses keep working (301)
+          \App\Http\Controllers\StoreController::bust(); \App\Support\UrlKeeper::moved('/' . $was->slug, '/' . $slug . '/', 'category');
+          foreach (DB::table('products')->where('category_id', $id)->whereNotNull('sub')->distinct()->pluck('sub') as $s) \App\Support\UrlKeeper::moved('/' . $was->slug . '/' . Slugs::subSlug($s), '/' . $slug . '/' . Slugs::subSlug($s), 'category');
+          \App\Support\UrlKeeper::after($urlWas, 'category');
+        } }
       else { $row['position'] = $d['position'] ?? ((int)DB::table('categories')->max('position') + 1); $row['created_at'] = $now; $id = DB::table('categories')->insertGetId($row); }
       $this->bust(); \App\Support\SeoAutoGenerator::onSave('main', (int)$id); return response()->json(['ok' => true, 'id' => $id]);
     }
@@ -86,10 +92,12 @@ class TaxonomyController extends Controller {
         $old = DB::table('category_nodes')->where('id', $id)->where('level', 2)->first(); abort_unless($old, 404);
         if ($old->category_id != $main->id || $old->name !== $name) {
           $q = DB::table('products')->where('category_id', $old->category_id)->where('sub', $old->name);
-          $moved = $old->category_id != $main->id;
+          $moved = $old->category_id != $main->id; $ids = (clone $q)->pluck('id'); $urlWas = \App\Support\UrlKeeper::before($ids); $oldMain = DB::table('categories')->where('id', $old->category_id)->value('slug');
           $q->update(['sub' => $name, 'category_id' => $main->id]);
           DB::table('category_nodes')->where('parent_id', $id)->update(['category_id' => $main->id]);
-          if ($moved) { DB::table('products')->where('category_id', $main->id)->where('sub', $name)->update(['path_slug' => null]); Slugs::assignAll(); }
+          if ($moved) Slugs::fixClashes($ids->all()); // each product keeps its own last part
+          if ($oldMain && $main->slug) \App\Support\UrlKeeper::moved('/' . $oldMain . '/' . Slugs::subSlug($old->name), '/' . $main->slug . '/' . Slugs::subSlug($name), 'category');
+          \App\Support\UrlKeeper::after($urlWas, 'category');
         }
         if (isset($d['position'])) $row['position'] = (int)$d['position'];
         DB::table('category_nodes')->where('id', $id)->update($row + ['category_id' => $main->id]);
@@ -101,8 +109,12 @@ class TaxonomyController extends Controller {
         $old = DB::table('category_nodes')->where('id', $id)->where('level', 3)->first(); abort_unless($old, 404);
         $oldPs = DB::table('category_nodes')->find($old->parent_id);
         if ($old->parent_id != $ps->id || $old->name !== $name) {
+          $ids = DB::table('products')->where('category_id', $oldPs->category_id)->where('sub', $oldPs->name)->where('sub_sub', $old->name)->pluck('id'); $urlWas = \App\Support\UrlKeeper::before($ids);
           DB::table('products')->where('category_id', $oldPs->category_id)->where('sub', $oldPs->name)->where('sub_sub', $old->name)->update(['sub_sub' => $name, 'sub' => $ps->name, 'category_id' => $ps->category_id]);
-          if ($old->parent_id != $ps->id) { DB::table('products')->where('category_id', $ps->category_id)->where('sub', $ps->name)->where('sub_sub', $name)->update(['path_slug' => null]); Slugs::assignAll(); }
+          if ($old->parent_id != $ps->id) Slugs::fixClashes($ids->all());
+          $m0 = DB::table('categories')->where('id', $oldPs->category_id)->value('slug'); $m1 = DB::table('categories')->where('id', $ps->category_id)->value('slug');
+          if ($m0 && $m1) \App\Support\UrlKeeper::moved('/' . $m0 . '/' . Slugs::subSlug($oldPs->name) . '/' . Slugs::slug($old->name, 60), '/' . $m1 . '/' . Slugs::subSlug($ps->name) . '/' . Slugs::slug($name, 60), 'category');
+          \App\Support\UrlKeeper::after($urlWas, 'category');
         }
         if (isset($d['position'])) $row['position'] = (int)$d['position'];
         DB::table('category_nodes')->where('id', $id)->update($row + ['parent_id' => $ps->id, 'category_id' => $ps->category_id]);

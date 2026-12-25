@@ -38,8 +38,8 @@ class OfficeDepts {
       'links' => [['ক্রিয়েটিভ পাইপলাইন', '/admin/marketing-hub'], ['ক্যাম্পেইন', '/admin/campaigns'], ['SMS', '/admin/sms'], ['WhatsApp', '/admin/whatsapp/campaigns'], ['পুশ', '/admin/push']]];
 
     // ---- 2. SEO
-    $gsc = (bool)self::q(fn() => GoogleSeo::key()); $nf = self::q(fn() => (int)DB::table('not_found_log')->where('fixed', false)->where('last_seen', '>=', now()->subDays(7))->count());
-    $top = self::q(fn() => DB::table('not_found_log')->where('fixed', false)->where('last_seen', '>=', now()->subDays(7))->orderByDesc('hits')->limit(3)->get(['path', 'hits'])->map(fn($r) => '৪০৪: ' . mb_substr($r->path, 0, 60) . ' (' . $r->hits . ' বার)')->all()) ?? [];
+    $gsc = (bool)self::q(fn() => GoogleSeo::key()); $nfs = self::q(fn() => NotFoundWatch::top(5000, 7)); $nf = $nfs ? $nfs->count() : $nfs;
+    $top = self::q(fn() => $nfs->take(3)->map(fn($r) => '৪০৪: ' . mb_substr($r->path, 0, 60) . ' (' . $r->n . ' বার)')->values()->all()) ?? []; // real visitors only
     $red = self::q(fn() => (int)DB::table('seo_redirects')->count());
     $out[] = ['id' => 'seo', 'name' => 'এসইও', 'status' => $gsc ? 'live' : 'ready', 'owner' => 'marketing',
       'kpis' => [['Search Console সংযোগ', $gsc ? 'সংযুক্ত' : 'কী বাকি'], ['অমীমাংসিত ৪০৪ পথ (৭ দিন)', self::nn($nf)], ['সেট করা রিডাইরেক্ট', self::nn($red)]],

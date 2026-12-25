@@ -287,7 +287,7 @@ class WatchImportController extends Controller {
       $sub = self::subFor((string)($x->source_name ?: $x->name), in_array($cf['c'], ['gadget', 'amour'], true) ? null : $x->src_cat, $tslug, (string)$x->source_url);
       if (isset(\App\Support\CatRemap::LEGACY[$tslug])) { [$ms, $sub] = \App\Support\CatRemap::map($tslug, $sub, (string)($x->source_name ?: $x->name)); $mr = DB::table('categories')->whereNull('parent_id')->where('slug', $ms)->first(); if ($mr) { $tid = (int)$mr->id; $tslug = $ms; } }
       if ($sub === $x->sub && $tid === (int)$x->category_id) continue;
-      DB::table('products')->where('id', $x->id)->update(['category_id' => $tid, 'sub' => $sub, 'sub_sub' => null, 'path_slug' => $this->slugFor($tid, (string)($x->slug ?: \App\Support\Slugs::slug($x->name)), $sub, (int)$x->id), 'updated_at' => now()]); $n++;
+      $urlWas = \App\Support\UrlKeeper::before([$x->id]); DB::table('products')->where('id', $x->id)->update(['category_id' => $tid, 'sub' => $sub, 'sub_sub' => null, 'path_slug' => $this->slugFor($tid, (string)($x->slug ?: \App\Support\Slugs::slug($x->name)), $sub, (int)$x->id), 'updated_at' => now()]); $n++; \App\Support\UrlKeeper::after($urlWas, 'import');
     }
     foreach (['store.cats', 'store.catslugs', 'store.subs', 'store.home11', 'store.sitemap5'] as $k) \Illuminate\Support\Facades\Cache::forget($k); \App\Http\Controllers\StoreController::bust();
     return response()->json(['ok' => true, 'moved' => $n, 'total' => $rows->count()]);
@@ -297,7 +297,7 @@ class WatchImportController extends Controller {
     @set_time_limit(120); $from = DB::table('categories')->whereNull('parent_id')->where('name', (string)$r->input('fc'))->first(); $to = DB::table('categories')->whereNull('parent_id')->where('name', (string)$r->input('tc'))->first();
     abort_unless($from && $to, 404); $fs = (string)$r->input('fs'); $ts = (string)$r->input('ts') ?: $fs; $n = 0;
     foreach (DB::table('products')->where('category_id', $from->id)->where('sub', $fs)->limit(2000)->get(['id', 'name', 'slug']) as $x) {
-      DB::table('products')->where('id', $x->id)->update(['category_id' => $to->id, 'sub' => $ts, 'sub_sub' => null, 'path_slug' => $this->slugFor((int)$to->id, (string)($x->slug ?: \App\Support\Slugs::slug($x->name)), $ts, (int)$x->id), 'updated_at' => now()]); $n++;
+      $urlWas = \App\Support\UrlKeeper::before([$x->id]); DB::table('products')->where('id', $x->id)->update(['category_id' => $to->id, 'sub' => $ts, 'sub_sub' => null, 'path_slug' => $this->slugFor((int)$to->id, (string)($x->slug ?: \App\Support\Slugs::slug($x->name)), $ts, (int)$x->id), 'updated_at' => now()]); $n++; \App\Support\UrlKeeper::after($urlWas, 'import');
     }
     foreach (['store.cats', 'store.catslugs', 'store.subs', 'store.home11', 'store.sitemap5'] as $k) \Illuminate\Support\Facades\Cache::forget($k); \App\Http\Controllers\StoreController::bust();
     return response()->json(['ok' => true, 'moved' => $n]);
@@ -411,7 +411,7 @@ class WatchImportController extends Controller {
       $sub = self::subFor((string)$x->name, $x->scat, $cf['cat']); $subs[$sub] = ($subs[$sub] ?? 0) + 1;
       if ($sub === $x->sub) continue;
       $slug = $this->slugFor($cat->id, (string)($x->slug ?: \App\Support\Slugs::slug($x->name)), $sub, (int)$x->id);
-      DB::table('products')->where('id', $x->id)->update(['sub' => $sub, 'path_slug' => $slug, 'updated_at' => now()]); $changed++;
+      $urlWas = \App\Support\UrlKeeper::before([$x->id]); DB::table('products')->where('id', $x->id)->update(['sub' => $sub, 'path_slug' => $slug, 'updated_at' => now()]); $changed++; \App\Support\UrlKeeper::after($urlWas, 'import');
     }
     $dups = DB::table('watch_source as w')->join('products as p', 'p.id', '=', 'w.product_id')->where('w.store_id', $s->id ?? 0)->select(DB::raw('lower(p.name) n'), DB::raw('count(*) c'))->groupBy(DB::raw('lower(p.name)'))->havingRaw('count(*) > 1')->limit(30)->get();
     foreach (['store.cats', 'store.catslugs', 'store.home11', 'store.hsec3.' . $cf['cat']] as $k) { try { Cache::forget($k); } catch (\Throwable $e) {} }
