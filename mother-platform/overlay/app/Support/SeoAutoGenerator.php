@@ -80,8 +80,8 @@ class SeoAutoGenerator {
       $short = trim(preg_replace('/\s+and\s+(Others|Atar)$|^Personal\s+/iu', '', $main));
       $ph = self::pick($dup ? ["$nt ($short) Price in BD", "$nt Price in BD"] : ["$nt Price in Bangladesh", "$nt Price in BD"], 66 - self::len(" | $site"));
       $title = "$ph | $site"; $subFocus = mb_strtolower($ph);
-      $of = $same ? '' : "$main-এর ";
-      $desc = self::pick(["$ph: {$of}অরিজিনাল ইমপোর্টেড $nt, দাম দেখে অর্ডার করুন। ক্যাশ অন ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি।", "$ph: {$of}অরিজিনাল ইমপোর্টেড $nt। ক্যাশ অন ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি।", "$ph: {$of}অরিজিনাল ইমপোর্টেড $nt, ক্যাশ অন ডেলিভারি।"], 160);
+      $of = $same ? '' : "{$main}-এর ";
+      $desc = self::pick(["{$ph}: {$of}অরিজিনাল ইমপোর্টেড {$nt}, দাম দেখে অর্ডার করুন। ক্যাশ অন ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি।", "{$ph}: {$of}অরিজিনাল ইমপোর্টেড {$nt}। ক্যাশ অন ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি।", "{$ph}: {$of}অরিজিনাল ইমপোর্টেড {$nt}, ক্যাশ অন ডেলিভারি।"], 160); // braces: a Bengali letter right after $nt would be read as part of the variable name
     }
     // Cigarette brand pages (owner 4 Dec 2026: organic search is the safest channel for them): searchers type "<brand> cigarette price in bangladesh", so the title and snippet say exactly that.
     // Only facts the store states everywhere (original imported, sold by the carton, cash on delivery, delivery across Bangladesh); no price numbers, so nothing can go stale.
